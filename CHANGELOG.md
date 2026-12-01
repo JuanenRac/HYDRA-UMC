@@ -4,6 +4,7 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- **The documents of the clock-tree owner and of the mailbox between the cores are checked against the headers:** `tests/test_h745_docs_match_headers.py` reads the numbers of the four mailbox semaphores, of the clock-tree semaphore, of the wait of a core for the other (`HYDRA_RCC_WAIT_MS`) and the address of the mailbox from `rcc_owner.h` and `ipc_mailbox.h` and fails when a document says another number; the table of switches now states the semaphore and the wait of the clock-tree handshake.
 - **The README names the software stop frame** (eight languages): written and tested on the host, never run on a board, and no replacement for a hardware emergency stop.
 - **README facts checked against the code:** the stack no longer names a DSP library that no source uses, and the test paragraph no longer gives a breakdown and a number of C programs that had grown old.
 
