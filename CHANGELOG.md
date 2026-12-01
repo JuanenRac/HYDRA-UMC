@@ -4,6 +4,7 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- **The display chain is tied together in one tested place, off as shipped (`HYDRA_UI_TASK`):** `Common/ui_glue.h` (start-up of the panel, tick and pace of the library, copy of each flush, touch input; a panel that does not start leaves the interface dark and the library is never left waiting) and `CM7/UiTask.c`, the binding of LVGL 9 to it, plus `DisplayLtdc_RunJob`. Host tests with doubles of the board and of the library; the vendor table of the panel maker is still to be added. Nothing has run on a board.
 - **The README names the software stop frame** (eight languages): written and tested on the host, never run on a board, and no replacement for a hardware emergency stop.
 - **README facts checked against the code:** the stack no longer names a DSP library that no source uses, and the test paragraph no longer gives a breakdown and a number of C programs that had grown old.
 
