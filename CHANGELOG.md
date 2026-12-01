@@ -4,6 +4,8 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- **`config/machine.cfg` is read with plain digits only and a port that is one letter:** `tools/machine_cfg.py` took `2_00` and digits of other scripts as numbers (Python reads them), and wrote the port into the generated header as a character constant without checking it when the stop input was disabled, so a quote or a long text there made a broken header. A number must now be plain ASCII digits (an optional sign is kept), and the port must be one letter from A to K whether or not the input is enabled. `tests/test_machine_cfg_corruption.py` gains three tests (the digits, the port, and that every line of a generated header is a define or a comment). Nothing here has run on a board.
+
 - **The documents of the clock-tree owner and of the mailbox between the cores are checked against the headers:** `tests/test_h745_docs_match_headers.py` reads the numbers of the four mailbox semaphores, of the clock-tree semaphore, of the wait of a core for the other (`HYDRA_RCC_WAIT_MS`) and the address of the mailbox from `rcc_owner.h` and `ipc_mailbox.h` and fails when a document says another number; the table of switches now states the semaphore and the wait of the clock-tree handshake.
 - **The README names the software stop frame** (eight languages): written and tested on the host, never run on a board, and no replacement for a hardware emergency stop.
 - **README facts checked against the code:** the stack no longer names a DSP library that no source uses, and the test paragraph no longer gives a breakdown and a number of C programs that had grown old.
