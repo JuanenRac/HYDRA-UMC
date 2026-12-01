@@ -109,7 +109,7 @@ These need a person to decide or hardware that does not exist yet; none is guess
    that performs the deceleration does not exist in this firmware yet, and whether the boards have a holding brake output.
 2. **Physical emergency stop input.** Decided and written (see Physical input below). Still open: the real wiring of the loop on the carrier, and
    the choice of the pin on the final board (the default is a free pin of the pinout; it is set in `config/machine.cfg`).
-3. **Tool heads.** Decided: the URTC heads adopt it, and the head firmware has it behind the switch `ESTOP_FOLLOW`, off by default (see Firmware). Still open: the switch in the tools of URTC that write the head features, and the bench: row 32 of `docs/BENCH_TESTS.md` measures it on a real head.
+3. **Tool heads.** Decided: the URTC heads adopt it, and the head firmware has it behind the switch `ESTOP_FOLLOW`, off by default (see Firmware). Still open: the switch in the tools of URTC that write the head features, and the bench: row 32 of `docs/BENCH_TESTS.md` measures it on a real head. The announcement of the silence of the brain to the heads (`HYDRA_ESTOP_MASTER_ANNOUNCE`, off as shipped) is in `docs/ESTOP_ANNOUNCE.md`.
 4. **Timing.** The values above are proposals; the bench rows 17, 18, 20 and 21 of `docs/BENCH_TESTS.md` measure them.
 5. **The SPI command.** The brain has the calls that stop the stack and start a release (`KinematicBrainCan_EstopTrip`,
    `KinematicBrainCan_EstopRequestRelease`), but the SPI command that asks for them from the CM5 is not defined: it changes the protocol between

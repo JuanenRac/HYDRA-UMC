@@ -28,6 +28,7 @@
 #include "boot/bootloader_common.h" /* shared CAN_ID_STACKA_BASE/STACKA_SLOT_WINDOW/OFS_* */
 #include "boot/slot_scan_node.h"     /* the answer to the slot scan probe (docs/SLOT_SCAN.md) */
 #include "estop_can.h"               /* the emergency stop on identifier 0x001 (docs/ESTOP_CAN.md) */
+#include "estop_announce.h"          /* the silence of the brain announced to the tool head on 0x002, passed on as it is (off by default) */
 #include "estop_input.h"             /* the physical stop input and the stop category of each axis */
 #include "machine_config.h"          /* generated from config/machine.cfg */
 #include "can_standby.h"           /* the pins of the CAN transceiver standby lines (PC5, PC8) */
@@ -171,7 +172,7 @@ static void MX_FDCAN1_App_Init(void)
     hfdcan1_app.Init.DataSyncJumpWidth = 1;
     hfdcan1_app.Init.DataTimeSeg1 = 13;
     hfdcan1_app.Init.DataTimeSeg2 = 2;
-    hfdcan1_app.Init.StdFiltersNbr = 2;
+    hfdcan1_app.Init.StdFiltersNbr = 2 + HYDRA_ESTOP_MASTER_ANNOUNCE; /* the slot window, the stop, and with the switch on the announcement */
     hfdcan1_app.Init.ExtFiltersNbr = 0;
     hfdcan1_app.Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
     RelayHalRequire(HAL_FDCAN_Init(&hfdcan1_app));
@@ -188,6 +189,12 @@ static void MX_FDCAN1_App_Init(void)
     sf.FilterID1 = RELAY_ESTOP_CAN_ID;
     sf.FilterID2 = 0x7FF; /* exact match */
     RelayHalRequire(HAL_FDCAN_ConfigFilter(&hfdcan1_app, &sf));
+#if HYDRA_ESTOP_MASTER_ANNOUNCE
+    sf.FilterIndex = 2;
+    sf.FilterID1 = ESTOP_ANNOUNCE_CAN_ID;
+    sf.FilterID2 = 0x7FF; /* exact match */
+    RelayHalRequire(HAL_FDCAN_ConfigFilter(&hfdcan1_app, &sf));
+#endif
     RelayHalRequire(HAL_FDCAN_ConfigGlobalFilter(&hfdcan1_app, FDCAN_REJECT, FDCAN_REJECT, FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE));
 
     RelayHalRequire(HAL_FDCAN_Start(&hfdcan1_app));
@@ -556,6 +563,10 @@ uint8_t RobotControllerRelay_ScanReplyPending(void)
 
 static void ServiceUplinkMessage(uint32_t rx_id, const uint8_t rx_data[8], uint8_t rx_dlc)
 {
+    if (EstopAnnounce_ShouldForward(rx_id, rx_data, rx_dlc)) { /* the announcement of the silence of the brain: one frame in, one frame out, only a well formed one */
+        SendClassicFrame(&hfdcan2_app, ESTOP_ANNOUNCE_CAN_ID, rx_data, rx_dlc);
+        return;
+    }
     if (rx_id == RELAY_ESTOP_CAN_ID) {
         ServiceEstopFrame(rx_data, rx_dlc);
         return;

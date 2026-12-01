@@ -4,6 +4,7 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- **The brain can announce its silence to the tool heads, off as shipped (`HYDRA_ESTOP_MASTER_ANNOUNCE`):** one frame on identifier `0x002` every 50 ms and each controller board passes it on to its tool head; a head uses the lower of the announced silence and its own. Host tests with a model of the head; a build with the safety-zones filter on as well is refused because both use `0x002`. `docs/ESTOP_ANNOUNCE.md`, bench row 40. Nothing has run on a board.
 - **The README names the software stop frame** (eight languages): written and tested on the host, never run on a board, and no replacement for a hardware emergency stop.
 - **README facts checked against the code:** the stack no longer names a DSP library that no source uses, and the test paragraph no longer gives a breakdown and a number of C programs that had grown old.
 
