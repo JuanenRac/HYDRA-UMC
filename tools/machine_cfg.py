@@ -16,6 +16,7 @@ Nothing here has run on a board.
 from __future__ import annotations
 
 import configparser
+import re
 import sys
 from pathlib import Path
 
@@ -30,12 +31,19 @@ class ConfigError(ValueError):
     pass
 
 
+# A whole number is written with plain digits only: Python would also read 2_00 and digits of other scripts, which a person reading the file takes for something else.
+_PLAIN_INT = re.compile(r"[+-]?[0-9]+")
+_PORT = re.compile(r"[A-K]")
+
+
 def _int(section, key, low, high, default=None):
     raw = section.get(key, "").strip()
     if raw == "":
         if default is None:
             raise ConfigError(f"{key} is missing")
         return default
+    if not _PLAIN_INT.fullmatch(raw):
+        raise ConfigError(f"{key} must be a whole number, not {raw!r}")
     try:
         value = int(raw, 10)
     except ValueError as exc:
@@ -70,6 +78,9 @@ def load(path: Path = CFG_PATH) -> dict:
         "input_trip_repeat_ms": _int(inp, "trip_repeat_ms", 1, 1000),
         "rdp_level": _int(prod, "rdp_level", 0, 1),
     }
+    # the port is written into the generated header as a character constant, so it is checked whether or not the input is enabled
+    if not _PORT.fullmatch(cfg["input_port"]):
+        raise ConfigError(f"port must be one letter A..K, not {cfg['input_port']!r}")
     if cfg["input_enabled"] and (cfg["input_port"], cfg["input_pin"]) not in FREE_PINS:
         raise ConfigError(f"P{cfg['input_port']}{cfg['input_pin']} is not one of the free pins {sorted(FREE_PINS)}")
     return cfg

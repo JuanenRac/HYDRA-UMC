@@ -22,6 +22,12 @@
 #include "bootloader_common.h" /* shared CAN_ID_STACKA_BASE/STACKA_SLOT_WINDOW/OFS_* - see that header's own comment on why this application reuses it, not a copy */
 #include <string.h>
 #include "zones_frame.h" /* the filter for the frame of the safety-zones service on 0x002: off unless HYDRA_ZONES_CAN_FILTER=1 */
+#include "estop_announce.h" /* the silence of the brain announced to the tool heads on 0x003: off unless HYDRA_ESTOP_MASTER_ANNOUNCE=1 */
+
+/* The announcement has its own identifier (0x003), so it can be on with the safety-zones filter; only an override that puts it back on the stop or zones identifiers is refused. */
+#if (ESTOP_ANNOUNCE_CAN_ID == 0x001u) || (ESTOP_ANNOUNCE_CAN_ID == 0x002u)
+#error "ESTOP_ANNOUNCE_CAN_ID must not be the identifier of the stop (0x001) or of the safety-zones frame (0x002)"
+#endif
 #include "node_health.h" /* the last health frame of each board (slot_base + 0x11): kept only with HYDRA_SPI_HEALTH=1 */
 
 static FDCAN_HandleTypeDef hfdcan1_app;
@@ -29,6 +35,7 @@ static ZonesFilter_t zones_filter; /* decision of the owner: the brain has its o
 #if HYDRA_SPI_HEALTH
 static NodeHealth_t node_health; /* written by ObserveFrame, read by KinematicBrainCan_ReadHealth: both run in the STACK A task */
 #endif
+static EstopAnnouncer_t estop_announcer; /* the silence announced to the heads (0 frames unless HYDRA_ESTOP_MASTER_ANNOUNCE=1) */
 static EstopBrain_t estop_brain; /* the master side of the emergency stop on identifier 0x001 (docs/ESTOP_CAN.md); LATCHED at power-up */
 
 /* A set-up call that fails leaves the brain unable to talk to the slots: stop here with the interrupts off. Nothing refreshes the watchdog any more, it
@@ -133,6 +140,7 @@ void KinematicBrainCan_Init(void)
 
     BrainHalRequire(HAL_FDCAN_Start(&hfdcan1_app));
     EstopBrain_Reset(&estop_brain, HAL_GetTick());
+    EstopAnnouncer_Reset(&estop_announcer, HAL_GetTick());
     ZonesFilter_Init(&zones_filter);
 }
 
@@ -174,6 +182,9 @@ static void EstopSendDue(void)
     for (int sent = 0; sent < 4; sent++) {
         if (!EstopBrain_Tick(&estop_brain, HAL_GetTick(), frame)) break;
         (void)SendClassicFrame(BRAIN_ESTOP_CAN_ID, frame, 8);
+    }
+    if (EstopAnnouncer_Tick(&estop_announcer, HAL_GetTick(), frame)) { /* nothing in a build with the switch off */
+        (void)SendClassicFrame(ESTOP_ANNOUNCE_CAN_ID, frame, 8);
     }
 }
 
