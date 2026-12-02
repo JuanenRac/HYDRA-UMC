@@ -503,6 +503,8 @@ def host_cases(root: str) -> list[Case]:
     cases.append(_t("slot_scan_master host logic tests passed", "host_tests_slot_scan_master", "test_slot_scan_master", ["tests", G474_BOOT, CM4]))
     cases.append(_t("slot_scan_sweep host logic tests passed", "host_tests_slot_scan_sweep", "test_slot_scan_sweep", ["tests", CM4]))
     cases.append(_t("estop_input host logic tests passed", "host_tests_estop_input", "test_estop_input", [G474]))
+    cases.append(_t("estop_announce host logic tests passed (switch off)", "host_tests_estop_announce_off", "test_estop_announce", [G474]))
+    cases.append(_t("estop_announce host logic tests passed (switch on)", "host_tests_estop_announce_on", "test_estop_announce", [G474], ["-DHYDRA_ESTOP_MASTER_ANNOUNCE=1"]))
     return cases
 
 

@@ -42,6 +42,16 @@ def define(text: str, name: str) -> int:
 
 
 class HeaderParityTests(unittest.TestCase):
+    def test_estop_announce_h_is_the_same_in_the_controller_board_and_the_brain(self):
+        self.assertEqual(read("src/mcu_stm32g474/estop_announce.h"), read("src/mcu_stm32h757/CM4/estop_announce.h"))
+
+    def test_the_announcement_ships_off_and_keeps_the_frame_of_the_heads(self):
+        text = read("src/mcu_stm32g474/estop_announce.h")
+        self.assertEqual(define(text, "HYDRA_ESTOP_MASTER_ANNOUNCE"), 0)
+        self.assertEqual(define(text, "ESTOP_ANNOUNCE_CAN_ID"), 0x003)
+        self.assertEqual(define(text, "ESTOP_ANNOUNCE_KIND"), 0x04)
+        self.assertEqual((define(text, "ESTOP_ANNOUNCE_MIN_MS"), define(text, "ESTOP_ANNOUNCE_MAX_MS")), (40, 500))
+
     def test_estop_can_h_is_the_same_in_the_controller_board_and_the_brain(self):
         self.assertEqual(read("src/mcu_stm32g474/estop_can.h"), read("src/mcu_stm32h757/CM4/estop_can.h"))
 
