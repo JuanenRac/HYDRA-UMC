@@ -142,6 +142,14 @@ Only in Actions, on temporary branches, behind the switch `HYDRA_UI_H757` that i
 
 `src/mcu_stm32h757/CM7/DisplayLtdc.c` is the driver of the LTDC (one layer on the frame buffer in the SDRAM) and of the DMA2D (fills and copies) of the display, under the numbers of `Common/display_plan.h`: the timing words, the window of the layer and the line length come from the size, the porches and the format of `config/display.cfg`, and a frame buffer that does not fit its window is refused. The layer is complete before the controller is enabled, and a DMA2D job is polled up to `poll_limit` and given up when it hangs. It ships off (`HYDRA_DISPLAY_LTDC 0`: the unit is empty and no register is touched); `tests/test_display_ltdc.c` runs it against a double of the registers and a build step compiles it against the real header. The DSI host and the start-up of the panel are not in it. Nothing has run on a board.
 
+## The interface task (glue and binding)
+
+`src/mcu_stm32h757/Common/ui_glue.h` ties the pieces of the display chain together without touching the board or the library (everything goes through function pointers): the start-up of the panel (`panel_start.h` with the table of `config/panel.cfg`), the tick and the pace of the library (`ui_tick_plan.h`), the render buffer and the copy of each finished area into the frame buffer (`ui_flush_plan.h`) and the touch input (`touch_gt911.h`). `src/mcu_stm32h757/CM7/UiTask.c` is the binding of LVGL 9 to it (display, flush callback, pointer input) and calls no driver: the board hands it the millisecond clock and `DisplayLtdc_RunJob`. Both are off as shipped (`HYDRA_UI_TASK 0`, `docs/FIRMWARE_SWITCHES.md`).
+
+The behaviour is fixed by the host tests (`tests/test_ui_glue.c` with doubles, `tests/test_ui_task.c` with a double of the library): a bad configuration is refused before the panel is reset; a panel that does not start leaves the interface dark (no display is created, nothing is fed, the machine and its stop path go on); the library is never left waiting for a flush, also when an area is refused or the copy fails; a stall is fed as at most the catch-up; a touch controller that does not answer gives a release, never a press that stays, and one that is missing at start leaves the display working without touch.
+
+**What is not in the repository, and is not invented here:** the vendor register pages of the ILI9881 (the init code of the panel maker). `config/panel.cfg` carries only the sleep-out and the display-on until the maker's table is added between them, line by line; without it the panel runs on the defaults of its controller (bench row 41). Nothing here has run on a board.
+
 ## Open decisions
 
 | Decision | Default until the owner decides |

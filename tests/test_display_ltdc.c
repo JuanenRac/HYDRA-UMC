@@ -167,6 +167,7 @@ static void test_driver(void)
     /* before a successful start nothing moves */
     CHECK(DisplayLtdc_Fill(&r, 1u) == DISPLAYLTDC_ERR_NOT_STARTED, "a fill before the start");
     CHECK(DisplayLtdc_Copy(&r, FB, 16u) == DISPLAYLTDC_ERR_NOT_STARTED, "a copy before the start");
+    CHECK(DisplayLtdc_RunJob(NULL) == DISPLAYLTDC_ERR_NOT_STARTED, "a job before the start");
     CHECK(DisplayLtdc_Plan() == NULL, "no plan before the start");
     CHECK(DisplayLtdc_Init(NULL) == 0, "no configuration");
     c.poll_limit = 0u;
@@ -211,6 +212,18 @@ static void test_driver(void)
     stub_dma2d.CR = 0u;
     CHECK(DisplayLtdc_Copy(&r, 0xC1000000UL, 32u) == DISPLAYLTDC_OK, "a copy ends");
     CHECK(stub_dma2d.FGMAR == 0xC1000000UL && stub_dma2d.FGOR == 16u && stub_dma2d.FGPFCCR == 2u && stub_dma2d.CR == (DISPLAY_DMA2D_CR_M2M | DISPLAY_DMA2D_CR_START), "the registers of the copy");
+
+    /* a job made by somebody else runs the same way */
+    {
+        Dma2dJob made;
+        DisplayRect part = {0u, 0u, 8u, 4u};
+        relaxes = 0;
+        stub_dma2d.ISR = 0u;
+        stub_dma2d.CR = 0u;
+        CHECK(Display_CopyJob(DisplayLtdc_Plan(), &c.panel, &part, 0xC2000000UL, 8u, &made) == DISPLAY_OK && DisplayLtdc_RunJob(&made) == DISPLAYLTDC_OK, "a job made outside runs");
+        CHECK(stub_dma2d.FGMAR == 0xC2000000UL && stub_dma2d.NLR == ((8UL << 16) | 4UL) && stub_dma2d.CR == (DISPLAY_DMA2D_CR_M2M | DISPLAY_DMA2D_CR_START), "with its own registers");
+        CHECK(DisplayLtdc_RunJob(NULL) == DISPLAYLTDC_ERR_BAD_REQUEST, "no job is refused");
+    }
 
     /* refused requests never reach the registers */
     stub_dma2d.NLR = 0u;
