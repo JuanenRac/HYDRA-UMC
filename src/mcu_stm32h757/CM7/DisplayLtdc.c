@@ -118,6 +118,13 @@ DisplayLtdcStatus DisplayLtdc_Copy(const DisplayRect *rect, uint32_t src_addr, u
     return DisplayLtdc_Run(&job);
 }
 
+DisplayLtdcStatus DisplayLtdc_RunJob(const Dma2dJob *job)
+{
+    if (!g_ready) return DISPLAYLTDC_ERR_NOT_STARTED;
+    if (job == NULL) return DISPLAYLTDC_ERR_BAD_REQUEST;
+    return DisplayLtdc_Run(job);
+}
+
 const DisplayPlan *DisplayLtdc_Plan(void)
 {
     return g_ready ? &g_plan : NULL;

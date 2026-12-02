@@ -45,6 +45,9 @@ int DisplayLtdc_Init(const DisplayLtdcConfig *cfg);
 DisplayLtdcStatus DisplayLtdc_Fill(const DisplayRect *rect, uint32_t color);
 DisplayLtdcStatus DisplayLtdc_Copy(const DisplayRect *rect, uint32_t src_addr, uint16_t src_pitch_px);
 
+/* Runs a job that somebody else made with the plan in use (the interface glue makes the copy of each flush); same waiting, same limit. A missing job is refused. */
+DisplayLtdcStatus DisplayLtdc_RunJob(const Dma2dJob *job);
+
 /* The plan in use (NULL before a successful Init). */
 const DisplayPlan *DisplayLtdc_Plan(void);
 

@@ -76,14 +76,16 @@ class File(unittest.TestCase):
                 with self.assertRaises(ValueError, msg=bad):
                     ut.load_config(path)
 
-    def test_the_switch_ships_off_and_nothing_calls_the_header(self):
+    def test_the_switch_ships_off_and_only_the_glue_calls_the_header(self):
         self.assertIn("HYDRA_UI_TICK 0", PLAN_H)
         users = [
             p
             for p in (ROOT / "src").rglob("*")
             if p.is_file() and p.suffix in (".c", ".h") and p.name != "ui_tick_plan.h" and '#include "ui_tick_plan.h"' in p.read_text(encoding="utf-8", errors="ignore")
         ]
-        self.assertEqual(users, [])
+        # only the glue that ties the display chain together may include it, and that glue is used only by the task built with HYDRA_UI_TASK (off as shipped)
+        self.assertEqual([p.name for p in users], ["ui_glue.h"])
+        self.assertIn("#if HYDRA_UI_TASK", (ROOT / "src/mcu_stm32h757/CM7/UiTask.c").read_text(encoding="utf-8"))
 
     def test_the_header_is_in_both_runners_and_has_a_floor(self):
         host = (ROOT / "tools/host_tests.py").read_text(encoding="utf-8")

@@ -373,6 +373,17 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(_t("ui_tick_plan host logic tests passed", "host_tests_ui_tick_plan", "test_ui_tick_plan", [H757_COMMON]))
     cases.append(_t("touch_gt911 host logic tests passed", "host_tests_touch_gt911", "test_touch_gt911", [H757_COMMON]))
+    cases.append(_t("ui_glue host logic tests passed", "host_tests_ui_glue", "test_ui_glue", [H757_COMMON]))
+    cases.append(
+        _t(
+            "ui_task host logic tests passed",
+            "host_tests_ui_task",
+            "test_ui_task",
+            ["tests/stubs/ui_library", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_UI_TASK=1", "-DHYDRA_UI_LIBRARY_DOUBLE=1"],
+            sources=("src/mcu_stm32h757/CM7/UiTask.c",),
+        )
+    )
     cases.append(
         _t(
             "dsi_host host logic tests passed",
