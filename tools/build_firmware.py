@@ -450,6 +450,24 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "cm7_bringup host logic tests passed",
+            "host_tests_cm7_bringup",
+            "test_cm7_bringup",
+            [H757_COMMON],
+        )
+    )
+    cases.append(
+        _t(
+            "cm7_bringup_start host logic tests passed",
+            "host_tests_cm7_bringup_start",
+            "test_cm7_bringup_start",
+            ["tests/stubs/h7bringup", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_SDRAM_FMC=1"],
+            sources=("src/mcu_stm32h757/CM7/Cm7Bringup.c", "src/mcu_stm32h757/CM7/RccCm7.c", "src/mcu_stm32h757/CM7/SdramFmc.c"),
+        )
+    )
+    cases.append(
+        _t(
             "usb_host_plan host logic tests passed",
             "host_tests_usb_host_plan",
             "test_usb_host_plan",
@@ -1501,6 +1519,16 @@ class Stage2:
             r.ok("CM7 SDRAM driver (FMC) compiles for the H757 platform")
         else:
             r.fail("CM7 SDRAM driver (FMC) does NOT compile for the H757 platform - see errors above")
+            failed = True
+        bring_obj = f"{h7}/cm7_bringup_h757_check_obj"
+        self.makedirs(bring_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_SDRAM_FMC=1", f"-I{root}/src/mcu_stm32h757/CM7", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/Cm7Bringup.c", "-o", f"{bring_obj}/Cm7Bringup.o",
+        ) == 0:
+            r.ok("CM7 list of start-up stages compiles for the H757 platform")
+        else:
+            r.fail("CM7 list of start-up stages does NOT compile for the H757 platform - see errors above")
             failed = True
         usbh_obj = f"{h7}/cm7_usb_host_fs_h757_check_obj"
         self.makedirs(usbh_obj)
