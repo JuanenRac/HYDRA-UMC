@@ -22,11 +22,11 @@
 #include "bootloader_common.h" /* shared CAN_ID_STACKA_BASE/STACKA_SLOT_WINDOW/OFS_* - see that header's own comment on why this application reuses it, not a copy */
 #include <string.h>
 #include "zones_frame.h" /* the filter for the frame of the safety-zones service on 0x002: off unless HYDRA_ZONES_CAN_FILTER=1 */
-#include "estop_announce.h" /* the silence of the brain announced to the tool heads on 0x002: off unless HYDRA_ESTOP_MASTER_ANNOUNCE=1 */
+#include "estop_announce.h" /* the silence of the brain announced to the tool heads on 0x003: off unless HYDRA_ESTOP_MASTER_ANNOUNCE=1 */
 
-/* Two senders of different frames on one identifier would collide on the bus: the announcement and the safety-zones frame are both 0x002 until the owner decides otherwise. */
-#if HYDRA_ESTOP_MASTER_ANNOUNCE && HYDRA_ZONES_CAN_FILTER && (ESTOP_ANNOUNCE_CAN_ID == 0x002u)
-#error "HYDRA_ESTOP_MASTER_ANNOUNCE and HYDRA_ZONES_CAN_FILTER both use identifier 0x002: choose another ESTOP_ANNOUNCE_CAN_ID (the heads must change too) or leave one switch off"
+/* The announcement has its own identifier (0x003), so it can be on with the safety-zones filter; only an override that puts it back on the stop or zones identifiers is refused. */
+#if (ESTOP_ANNOUNCE_CAN_ID == 0x001u) || (ESTOP_ANNOUNCE_CAN_ID == 0x002u)
+#error "ESTOP_ANNOUNCE_CAN_ID must not be the identifier of the stop (0x001) or of the safety-zones frame (0x002)"
 #endif
 #include "node_health.h" /* the last health frame of each board (slot_base + 0x11): kept only with HYDRA_SPI_HEALTH=1 */
 

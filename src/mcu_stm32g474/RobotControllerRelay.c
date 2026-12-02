@@ -28,7 +28,7 @@
 #include "boot/bootloader_common.h" /* shared CAN_ID_STACKA_BASE/STACKA_SLOT_WINDOW/OFS_* */
 #include "boot/slot_scan_node.h"     /* the answer to the slot scan probe (docs/SLOT_SCAN.md) */
 #include "estop_can.h"               /* the emergency stop on identifier 0x001 (docs/ESTOP_CAN.md) */
-#include "estop_announce.h"          /* the silence of the brain announced to the tool head on 0x002, passed on as it is (off by default) */
+#include "estop_announce.h"          /* the silence of the brain announced to the tool head on 0x003, passed on as it is (off by default) */
 #include "estop_input.h"             /* the physical stop input and the stop category of each axis */
 #include "machine_config.h"          /* generated from config/machine.cfg */
 #include "can_standby.h"           /* the pins of the CAN transceiver standby lines (PC5, PC8) */

@@ -1,6 +1,6 @@
 /*
  * =============================================================================
- * estop_announce.h - the silence of the brain, announced to the tool heads on identifier 0x002 (HAL-free, host-testable)
+ * estop_announce.h - the silence of the brain, announced to the tool heads on identifier 0x003 (HAL-free, host-testable)
  * PROJECT: HYDRA-UMC
  * AUTHOR: JuanenRac (Electro Hobby 3D) - electrohobby3d@gmail.com
  * LICENSE: GPL-3.0-or-later - see repo root LICENSE
@@ -13,8 +13,8 @@
  * do not change. The same text is kept in src/mcu_stm32g474/ (controller board) and in src/mcu_stm32h757/CM4/ (kinematic brain), because each target builds from its
  * own folder; tests/test_node_headers_parity.py keeps the two copies identical.
  *
- * The origin byte is a claim, not a proof: the bus has no sender authentication. Identifier 0x002 is also the one of the safety-zones frame (zones_frame.h): a build
- * that has both switches on is refused at compile time (the check is in CM4/KinematicBrainCan.c) until the owner decides which identifier the announcement takes.
+ * The origin byte is a claim, not a proof: the bus has no sender authentication. The identifier is 0x003, apart from the stop (0x001) and the safety-zones frame (0x002),
+ * so both switches can be on in one build; the tunnel of the relay never sends it (relay_send_reassembly.h).
  * Not run on a board; this is not a certified safety function.
  * =============================================================================
  */
@@ -27,9 +27,9 @@
 #define HYDRA_ESTOP_MASTER_ANNOUNCE 0 /* the switch: off by default */
 #endif
 
-/* Right after the stop identifier, as the heads expect it. Changing it needs the same change in the heads. */
+/* The first identifier free after the stop (0x001) and the safety-zones frame (0x002). Changing it needs the same change in the heads. */
 #ifndef ESTOP_ANNOUNCE_CAN_ID
-#define ESTOP_ANNOUNCE_CAN_ID 0x002u
+#define ESTOP_ANNOUNCE_CAN_ID 0x003u
 #endif
 
 #define ESTOP_ANNOUNCE_KIND         0x04u /* byte 0: the announcement of the silence */

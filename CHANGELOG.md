@@ -4,7 +4,7 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
-- **The brain can announce its silence to the tool heads, off as shipped (`HYDRA_ESTOP_MASTER_ANNOUNCE`):** one frame on identifier `0x002` every 50 ms and each controller board passes it on to its tool head; a head uses the lower of the announced silence and its own. Host tests with a model of the head; a build with the safety-zones filter on as well is refused because both use `0x002`. `docs/ESTOP_ANNOUNCE.md`, bench row 40. Nothing has run on a board.
+- **The brain can announce its silence to the tool heads, off as shipped (`HYDRA_ESTOP_MASTER_ANNOUNCE`):** one frame on identifier `0x003` every 50 ms and each controller board passes it on to its tool head; a head uses the lower of the announced silence and its own. Host tests with a model of the head; the identifier is its own, so the safety-zones filter can be on as well, and the relay tunnel refuses to send it. `docs/ESTOP_ANNOUNCE.md`, bench row 40. Nothing has run on a board.
 
 - **`config/machine.cfg` is read with plain digits only and a port that is one letter:** `tools/machine_cfg.py` took `2_00` and digits of other scripts as numbers (Python reads them), and wrote the port into the generated header as a character constant without checking it when the stop input was disabled, so a quote or a long text there made a broken header. A number must now be plain ASCII digits (an optional sign is kept), and the port must be one letter from A to K whether or not the input is enabled. `tests/test_machine_cfg_corruption.py` gains three tests (the digits, the port, and that every line of a generated header is a define or a comment). Nothing here has run on a board.
 
