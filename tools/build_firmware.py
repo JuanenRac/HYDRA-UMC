@@ -505,6 +505,8 @@ def host_cases(root: str) -> list[Case]:
     cases.append(_t("estop_input host logic tests passed", "host_tests_estop_input", "test_estop_input", [G474]))
     cases.append(_t("estop_announce host logic tests passed (switch off)", "host_tests_estop_announce_off", "test_estop_announce", [G474]))
     cases.append(_t("estop_announce host logic tests passed (switch on)", "host_tests_estop_announce_on", "test_estop_announce", [G474], ["-DHYDRA_ESTOP_MASTER_ANNOUNCE=1"]))
+    cases.append(_t("estop_announce host logic tests passed (kinematic brain, switch off)", "host_tests_estop_announce_cm4_off", "test_estop_announce", [CM4]))
+    cases.append(_t("estop_announce host logic tests passed (kinematic brain, switch on)", "host_tests_estop_announce_cm4_on", "test_estop_announce", [CM4], ["-DHYDRA_ESTOP_MASTER_ANNOUNCE=1"]))
     return cases
 
 
