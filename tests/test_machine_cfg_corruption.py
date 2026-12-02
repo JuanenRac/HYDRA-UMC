@@ -84,6 +84,34 @@ class CorruptedMachineConfigTests(unittest.TestCase):
         self.assertGreater(refused, ROUNDS // 10, "the mutations never broke anything: the test is not testing")
         self.assertGreater(accepted, 0, "every mutation was refused: the test is not testing the accepted side")
 
+    def test_a_number_is_plain_ascii_digits_only(self):
+        # Python would read 2_00 as 200 and digits of other scripts as their value; a person reading the file would take them for something else
+        for bad in ("2_00", "٢٠٠", "２００", "+-5", "0b11", "1 000"):
+            with self.subTest(bad):
+                with self.assertRaises(machine_cfg.ConfigError):
+                    load_bytes(BASE.replace(b"ramp_max_ms = 200", ("ramp_max_ms = " + bad).encode("utf-8")))
+        self.assertEqual(load_bytes(BASE.replace(b"ramp_max_ms = 200", b"ramp_max_ms = +300"))["stop_ramp_max_ms"], 300)
+
+    def test_the_port_is_one_letter_even_when_the_input_is_disabled(self):
+        # the port is written into the generated header as a character constant: a quote or a long text would break (or inject into) the C source
+        disabled = BASE.replace(b"enabled = 1", b"enabled = 0")
+        for bad in (b"x'y", b"CC", b"", b"1", b"\\", b"Z", b"\xc3\x9f"):
+            with self.subTest(bad):
+                with self.assertRaises(machine_cfg.ConfigError):
+                    load_bytes(disabled.replace(b"port = C", b"port = " + bad))
+        cfg = load_bytes(disabled.replace(b"port = C", b"port = k"))
+        self.assertIn("MACHINE_ESTOP_INPUT_PORT 'K'", machine_cfg.render(cfg))
+
+    def test_every_line_of_a_generated_header_is_a_define_or_a_comment(self):
+        rng = random.Random(SEED)
+        for _ in range(ROUNDS):
+            try:
+                cfg = load_bytes(mutate(rng, BASE))
+            except machine_cfg.ConfigError:
+                continue
+            for line in machine_cfg.render(cfg).splitlines():
+                self.assertRegex(line, r"^(|/\*.*\*/|#(ifndef|define|endif)( [A-Z0-9_]+( (0x[0-9A-F]+u|[0-9]+u?|'[A-K]'))?)?( /\*.*\*/)?)$", line)
+
     def test_the_empty_and_the_binary_file_are_refused_with_a_clear_error(self):
         for data in (b"", b"\x00" * 64, b"\xff" * 64, b"\n\n\n", b"[", b"= = ="):
             try:
