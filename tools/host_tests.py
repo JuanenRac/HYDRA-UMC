@@ -147,6 +147,8 @@ def table() -> list[HostTest]:
         HostTest("estop_input", "tests/test_estop_input.c", (G4,)),
         HostTest("estop_announce@off", "tests/test_estop_announce.c", (G4,)),
         HostTest("estop_announce@on", "tests/test_estop_announce.c", (G4,), defines=("HYDRA_ESTOP_MASTER_ANNOUNCE=1",)),
+        HostTest("estop_announce@cm4_off", "tests/test_estop_announce.c", (f"{H7}/CM4",)),
+        HostTest("estop_announce@cm4_on", "tests/test_estop_announce.c", (f"{H7}/CM4",), defines=("HYDRA_ESTOP_MASTER_ANNOUNCE=1",)),
         HostTest("enabling_device", "tests/test_enabling_device.c", ("tests", f"{H7}/CM4"), STRICT),
         HostTest("zones_frame@on", "tests/test_zones_frame.c", ("tests", f"{H7}/CM4"), STRICT, defines=("HYDRA_ZONES_CAN_FILTER=1",)),
         HostTest("zones_frame@off", "tests/test_zones_frame.c", ("tests", f"{H7}/CM4"), STRICT),
