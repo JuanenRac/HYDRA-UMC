@@ -430,6 +430,26 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "rcc_cm7 host logic tests passed",
+            "host_tests_rcc_cm7",
+            "test_rcc_cm7",
+            ["tests/stubs/h7rcc", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_RCC_CM7=1"],
+            sources=("src/mcu_stm32h757/CM7/RccCm7.c",),
+        )
+    )
+    cases.append(
+        _t(
+            "sdram_fmc host logic tests passed",
+            "host_tests_sdram_fmc",
+            "test_sdram_fmc",
+            ["tests/stubs/h7fmc", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_SDRAM_FMC=1"],
+            sources=("src/mcu_stm32h757/CM7/SdramFmc.c",),
+        )
+    )
+    cases.append(
+        _t(
             "usb_host_plan host logic tests passed",
             "host_tests_usb_host_plan",
             "test_usb_host_plan",
@@ -1461,6 +1481,26 @@ class Stage2:
             r.ok("CM7 analog outputs (DAC1) compiles for the H757 platform")
         else:
             r.fail("CM7 analog outputs (DAC1) does NOT compile for the H757 platform - see errors above")
+            failed = True
+        rcc_obj = f"{h7}/cm7_rcc_h757_check_obj"
+        self.makedirs(rcc_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_RCC_CM7=1", f"-I{root}/src/mcu_stm32h757/CM7", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/RccCm7.c", "-o", f"{rcc_obj}/RccCm7.o",
+        ) == 0:
+            r.ok("CM7 clock set-up registers (RCC) compile for the H757 platform")
+        else:
+            r.fail("CM7 clock set-up registers (RCC) do NOT compile for the H757 platform - see errors above")
+            failed = True
+        sdram_obj = f"{h7}/cm7_sdram_fmc_h757_check_obj"
+        self.makedirs(sdram_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_SDRAM_FMC=1", f"-I{root}/src/mcu_stm32h757/CM7", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/SdramFmc.c", "-o", f"{sdram_obj}/SdramFmc.o",
+        ) == 0:
+            r.ok("CM7 SDRAM driver (FMC) compiles for the H757 platform")
+        else:
+            r.fail("CM7 SDRAM driver (FMC) does NOT compile for the H757 platform - see errors above")
             failed = True
         usbh_obj = f"{h7}/cm7_usb_host_fs_h757_check_obj"
         self.makedirs(usbh_obj)
