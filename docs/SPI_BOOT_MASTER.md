@@ -10,9 +10,19 @@ The SPI master clocks and the slave warns: the bootloader polls the READY line, 
 
 `HYDRA_BOOT_SPI_MASTER` in the firmware build, `BootConfig.spi_master_enabled` in the model. **Off by default**: with it off the bootloader does not touch the SPI link and the update goes on over CAN as before. The mode adds a way to receive an image; it never removes one.
 
+## Two transactions per exchange
+
+Every exchange (an order and its answer) is two SPI transactions with the READY line between them; the order and the answer never share one transaction:
+
+1. **The order.** The master clocks one frame out (chip select low for the frame only). What the host shifts out at the same time is nothing and is discarded. The host lowers READY when the order begins.
+2. **READY.** The host raises READY when its answer is ready. The master reads the line (one read per `ready_poll_ms`, up to `ready_timeout_polls` reads); a line that never rises ends the attempt, because no retry would help, and the answer is never clocked.
+3. **The answer.** The master clocks a window of `SBM_ANSWER_WINDOW` bytes (266: the longest frame) of idle bytes (`0xFF`) and the host shifts its frame out from the start of the window, the rest being idle. The length field of the frame (2 bytes after the sync byte, the type and the sequence) says how much of the window is the answer, and the CRC-32 is checked over exactly that many bytes. A window that does not start with a frame (idle bytes only, a wrong sync byte, a length that no frame can have) is a damaged answer: the order is sent again with a new sequence number, up to 3 times.
+
+When the READY line is not wired (the schematic does not draw it yet) the bootloader does not read a line: it waits `answer_wait_ms` after every order and clocks the window anyway, and a window with no frame is asked for again like any damaged answer.
+
 ## Frames
 
-One frame per transaction, little endian, the answer on the next transaction once READY is high:
+One frame per order or answer, little endian:
 
 | Field | Size | Meaning |
 |---|---|---|
@@ -24,6 +34,10 @@ One frame per transaction, little endian, the answer on the next transaction onc
 | CRC-32 | 4 | of every byte before it |
 
 The CRC is checked before anything else is believed. A damaged frame is asked again up to 3 times, then the attempt ends and the staging slot is emptied.
+
+## Configuration
+
+The numbers are in `config/boot_spi_master.cfg` (read by `tools/boot_spi_master_cfg.py` and compiled in as the starting values of `src/mcu_stm32h757/Common/boot_spi_master_cfg.h`; a test keeps the two the same): the READY polls and the pause between them, the READY pin (empty while the line is not wired), the wait that replaces the line, the divider of the kernel clock of SPI3 (16 on the 64 MHz oscillator of the reset state gives 4 MHz) and the timeout of one transaction. A set that cannot work (a count out of range, a divider the peripheral does not have, a READY pin outside the chip or on one of the four pins of SPI3) is refused before a pin is touched.
 
 ## The exchange
 
@@ -47,9 +61,9 @@ Each phase is one commit with its own temporary branch and CI run in Actions; no
 1. **Documentation H745 to H757** (README in the eight languages from the documentation sources, architecture, bench tests, switches, F-RAM erase, the technical note).
 2. **Rename** `src/mcu_stm32h757` to `src/mcu_stm32h757` with the linkers, build scripts, tools, tests and workflows, in its own commit.
 3. **The profile in the firmware**: a header generated from `docs/platform_profiles.json` (platform, `HYDRA_SPI_ROLE` with `master` as the default and `slave` for the CM5 path, the owner of each peripheral, the memory map of `docs/H757_MEMORY_MAP.md`) and a host test of the header in the table of `tools/host_tests.py`.
-4. **The bootloader**: the SPI3 master driver and the frames above in the bootloader of the application core, behind `HYDRA_BOOT_SPI_MASTER`, with the same `update_verify` chain of trust, a double of the host link in the host tests and the golden of the frames of this model.
+4. **The bootloader**: the SPI3 master driver and the frames above in the bootloader of the application core, behind `HYDRA_BOOT_SPI_MASTER`, with the same `update_verify` chain of trust, a double of the host link in the host tests and the golden of the frames of this model. Written: the state machine with the two transactions (`Common/spi_boot_master_fsm.h`), the driver of SPI3 and the READY line (`CM7/boot/BootSpiMaster.c`, tested on the host against a double of the HAL in four cases), and the staging and the verification (`CM7/boot/boot_spi_master_glue.h`): the image of the host is fed to the very handlers of the CAN update (the header as eight header chunks, the image as data frames, the signature as eight signature chunks, the downgrade token as eight token chunks, then END_UPDATE), so the same code decides, installs and resets the chip; while an attempt runs the answers meant for the CM4 are not posted. The bootloader makes one attempt at start when the host has something (READY high, or always when the line is not wired) and goes on with the normal start for every end that is not an installed image. The DONE frame is therefore never sent after an installed image (the chip resets inside the installation), and the host learns it from the reset.
 5. **New peripherals**, one per commit, each with a table and a host double: SPI5 (the NOR flash), SPI6, FDCAN2, I2C1 to I2C3, ADC, DAC, USB host, FMC with the SDRAM, LTDC and DMA2D.
 
 ## Physical test (not done)
 
-A Jetson Orin NX and an H757 board, with a logic analyser on SPI3 (SCK, MOSI, MISO, NSS) and the READY line: offer a signed image and see the board fetch it page by page and verify it; flip one byte in the image on the Jetson side and see the board refuse it with nothing staged; offer an older image with and without a token; cut the READY line halfway and see the attempt end and the board keep running its application; check with the switch off that the SPI link carries no frame of this protocol.
+A Jetson Orin NX and an H757 board, with a logic analyser on SPI3 (SCK, MOSI, MISO, NSS) and the READY line: offer a signed image and see the board fetch it page by page and verify it; flip one byte in the image on the Jetson side and see the board refuse it with nothing staged; offer an older image with and without a token; cut the READY line halfway and see the attempt end and the board keep running its application; check with the switch off that the SPI link carries no frame of this protocol. With the analyser on, confirm for every exchange the order of the two transactions (the order, READY high, then a window of 266 bytes whose first bytes are the answer and the rest `0xFF`), that the chip select is low only during each of them, that READY falls when the order begins, and measure how long the host takes to raise READY so that `ready_timeout_polls` and `answer_wait_ms` can be fitted.

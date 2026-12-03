@@ -516,6 +516,116 @@ def host_cases(root: str) -> list[Case]:
     cases.append(_t("nor_backup_plan host logic tests passed", "host_tests_nor_backup_plan", "test_nor_backup_plan", [H757_COMMON]))
     cases.append(_t("boot_nor_stage host logic tests passed", "host_tests_boot_nor_stage", "test_boot_nor_stage", [H757_COMMON]))
     cases.append(_t("nor_spi5_pins host logic tests passed", "host_tests_nor_spi5_pins", "test_nor_spi5_pins", [H757_COMMON]))
+    cases.append(_t("boot_spi_master_cfg host logic tests passed", "host_tests_boot_spi_master_cfg", "test_boot_spi_master_cfg", [H757_COMMON]))
+    cases.append(_t("fmc_pins host logic tests passed", "host_tests_fmc_pins", "test_fmc_pins", [H757_COMMON]))
+    cases.append(
+        _t(
+            "sdram_fmc_pins host logic tests passed (bank1)",
+            "host_tests_sdram_fmc_pins_bank1",
+            "test_sdram_fmc_pins",
+            ["tests/stubs/h7fmcpins", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_SDRAM_FMC=1", "-DHYDRA_SDRAM_FMC_PINS=1", "-DTEST_CASE=1"],
+            sources=("src/mcu_stm32h757/CM7/SdramFmc.c",),
+            **GNU,
+        )
+    )
+    cases.append(
+        _t(
+            "sdram_fmc_pins host logic tests passed (both_banks)",
+            "host_tests_sdram_fmc_pins_both_banks",
+            "test_sdram_fmc_pins",
+            ["tests/stubs/h7fmcpins", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_SDRAM_FMC=1", "-DHYDRA_SDRAM_FMC_PINS=1", "-DHYDRA_SDRAM_BANK2_ENABLED=1", "-DTEST_CASE=2"],
+            sources=("src/mcu_stm32h757/CM7/SdramFmc.c",),
+            **GNU,
+        )
+    )
+    cases.append(_t("pin_hash_cfg host logic tests passed", "host_tests_pin_hash_cfg", "test_pin_hash_cfg", [H757_COMMON]))
+    cases.append(_t("hash_hmac host logic tests passed", "host_tests_hash_hmac", "test_hash_hmac", [H757_COMMON]))
+    cases.append(
+        _t(
+            "hash_cm7 host logic tests passed (starting_values)",
+            "host_tests_hash_cm7_starting_values",
+            "test_hash_cm7",
+            ["tests/stubs/h7hash", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_PIN_HASH_CM7=1", "-DTEST_CASE=1"],
+            sources=("src/mcu_stm32h757/CM7/HashCm7.c",),
+        )
+    )
+    cases.append(
+        _t(
+            "hash_cm7 host logic tests passed (bad_numbers)",
+            "host_tests_hash_cm7_bad_numbers",
+            "test_hash_cm7",
+            ["tests/stubs/h7hash", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_PIN_HASH_CM7=1", "-DTEST_CASE=2", "-DPHC_SPIN_LIMIT=0"],
+            sources=("src/mcu_stm32h757/CM7/HashCm7.c",),
+        )
+    )
+    cases.append(
+        _t(
+            "ui_pin_hw_hmac host logic tests passed",
+            "host_tests_ui_pin_hw_hmac",
+            "test_ui_pin_hw_hmac",
+            ["src/ui_h757/core"],
+            ["-DUI_PIN_HW_HMAC"],
+            sources=("src/ui_h757/core/ui_pin.c",),
+        )
+    )
+    cases.append(
+        _t(
+            "pin_bench_cm7 host logic tests passed",
+            "host_tests_pin_bench_cm7",
+            "test_pin_bench_cm7",
+            ["tests/stubs/h7dwt", "src/mcu_stm32h757/CM7", H757_COMMON, "src/ui_h757/core"],
+            ["-DHYDRA_PIN_BENCH_CM7=1"],
+            sources=("src/mcu_stm32h757/CM7/PinBenchCm7.c", "src/ui_h757/core/ui_pin.c"),
+        )
+    )
+    cases.append(
+        _t(
+            "boot_spi_master_driver host logic tests passed (starting_values)",
+            "host_tests_boot_spi_master_driver_starting_values",
+            "test_boot_spi_master_driver",
+            ["tests/stubs/h7bootspi", "src/mcu_stm32h757/CM7/boot", H757_COMMON],
+            ["-DHYDRA_BOOT_SPI_MASTER=1", "-DTEST_CASE=1"],
+            sources=("src/mcu_stm32h757/CM7/boot/BootSpiMaster.c",),
+            **GNU,
+        )
+    )
+    cases.append(
+        _t(
+            "boot_spi_master_driver host logic tests passed (ready_wired)",
+            "host_tests_boot_spi_master_driver_ready_wired",
+            "test_boot_spi_master_driver",
+            ["tests/stubs/h7bootspi", "src/mcu_stm32h757/CM7/boot", H757_COMMON],
+            ["-DHYDRA_BOOT_SPI_MASTER=1", "-DTEST_CASE=2", "-DBSMC_READY_KNOWN=1", "-DBSMC_READY_PORT=6", "-DBSMC_READY_PIN=10"],
+            sources=("src/mcu_stm32h757/CM7/boot/BootSpiMaster.c",),
+            **GNU,
+        )
+    )
+    cases.append(
+        _t(
+            "boot_spi_master_driver host logic tests passed (init_fails)",
+            "host_tests_boot_spi_master_driver_init_fails",
+            "test_boot_spi_master_driver",
+            ["tests/stubs/h7bootspi", "src/mcu_stm32h757/CM7/boot", H757_COMMON],
+            ["-DHYDRA_BOOT_SPI_MASTER=1", "-DTEST_CASE=3"],
+            sources=("src/mcu_stm32h757/CM7/boot/BootSpiMaster.c",),
+            **GNU,
+        )
+    )
+    cases.append(
+        _t(
+            "boot_spi_master_driver host logic tests passed (bad_numbers)",
+            "host_tests_boot_spi_master_driver_bad_numbers",
+            "test_boot_spi_master_driver",
+            ["tests/stubs/h7bootspi", "src/mcu_stm32h757/CM7/boot", H757_COMMON],
+            ["-DHYDRA_BOOT_SPI_MASTER=1", "-DTEST_CASE=4", "-DBSMC_PRESCALER=3"],
+            sources=("src/mcu_stm32h757/CM7/boot/BootSpiMaster.c",),
+            **GNU,
+        )
+    )
     cases.append(_t("nor_update_flow host logic tests passed", "host_tests_nor_update_flow", "test_nor_update_flow", [H757_COMMON]))
     cases.append(
         _t(
@@ -710,7 +820,7 @@ def protocol_commands(root: str, cc: str) -> list[tuple[str, list[str]]]:
             f"{root}/src/mcu_stm32h757/{core}/boot/bootloader_protocol.c",
         ]
         out.append((f"H745 {core} bootloader protocol source compiles against the stand-in HAL", command))
-    return out + protocol_nor_commands(root, cc)
+    return out + protocol_nor_commands(root, cc) + protocol_spi_master_commands(root, cc)
 
 
 def protocol_nor_commands(root: str, cc: str) -> list[tuple[str, list[str]]]:
@@ -738,6 +848,27 @@ def protocol_nor_commands(root: str, cc: str) -> list[tuple[str, list[str]]]:
         ]
         out.append((f"CM7 long-slot bootloader source {source} (staging in the NOR) compiles against the stand-in HAL", command))
     return out
+
+
+def protocol_spi_master_commands(root: str, cc: str) -> list[tuple[str, list[str]]]:
+    """The CM7 bootloader with the bootloader as SPI master compiled in (off as it ships): the protocol source, which includes the staging and the verification of the mode, compiled for its syntax only."""
+    command = [
+        cc,
+        "-std=gnu11",
+        "-fsyntax-only",
+        "-Wall",
+        "-Wextra",
+        "-Wno-int-to-pointer-cast",
+        "-DHYDRA_BOOT_SPI_MASTER=1",
+        f"-I{root}/tests/stubs/h7protocol",
+        f"-I{root}/src/mcu_stm32h757/CM7/boot",
+        f"-I{root}/src/mcu_stm32h757/Common",
+        f"-I{root}/src/mcu_stm32h757/CM7",
+        f"-I{root}/src/mcu_stm32h757",
+        f"-I{root}/tests",
+        f"{root}/src/mcu_stm32h757/CM7/boot/bootloader_protocol.c",
+    ]
+    return [("CM7 bootloader protocol source with the SPI master mode (staging and verification of the image from the host) compiles against the stand-in HAL", command)]
 
 
 # =============================================================================

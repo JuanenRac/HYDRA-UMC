@@ -13,6 +13,36 @@
 #define SDRAMFMC_SDSR_BUSY (1UL << 5) /* BUSY of SDSR: a command is still being carried out */
 #define SDRAMFMC_BUSY_POLL_LIMIT 200000UL
 
+#if HYDRA_SDRAM_FMC_PINS
+#include "fmc_pins.h"
+
+/* GPIOA..GPIOK sit at the same distance from each other on this chip. */
+static GPIO_TypeDef *SdramFmc_PortOf(uint8_t index)
+{
+    return (GPIO_TypeDef *)(GPIOA_BASE + (uint32_t)index * (GPIOB_BASE - GPIOA_BASE));
+}
+
+int SdramFmc_SetupPins(void)
+{
+    FmcPortMask plan[FMCP_PORT_COUNT];
+    if (!FmcPins_Valid()) return 0;
+    const uint32_t ports = FmcPins_Plan(HYDRA_SDRAM_BUS_WIDTH_BITS, HYDRA_SDRAM_BANK1_ENABLED, HYDRA_SDRAM_BANK2_ENABLED, plan);
+    if (ports == 0U) return 0;
+    for (uint32_t i = 0; i < ports; i++) {
+        RCC->AHB4ENR |= (1UL << plan[i].port); /* bit n of AHB4ENR is the clock of GPIOn */
+        (void)RCC->AHB4ENR;                    /* the enable has taken effect before the first access */
+        GPIO_InitTypeDef init = {0};
+        init.Pin = plan[i].mask;
+        init.Mode = GPIO_MODE_AF_PP;
+        init.Pull = GPIO_NOPULL;
+        init.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+        init.Alternate = FMCP_ALTERNATE;
+        HAL_GPIO_Init(SdramFmc_PortOf(plan[i].port), &init);
+    }
+    return 1;
+}
+#endif
+
 static void SdramFmc_WriteReg(void *ctx, SdramReg reg, uint32_t value)
 {
     (void)ctx;
@@ -56,6 +86,9 @@ static void SdramFmc_Write(void *ctx, uint32_t word_index, uint32_t value)
 int SdramFmc_Start(void)
 {
     static const SdramOps ops = {SdramFmc_WriteReg, SdramFmc_WaitNotBusy, SdramFmc_WaitUs};
+#if HYDRA_SDRAM_FMC_PINS
+    if (!SdramFmc_SetupPins()) return SDRAMFMC_E_PINS;
+#endif
     __HAL_RCC_FMC_CLK_ENABLE();
     FMC_Bank1_R->BTCR[0] = FMC_Bank1_R->BTCR[0] | SDRAMFMC_FMCEN;
     return (int)Sdram_Start(&ops, NULL);

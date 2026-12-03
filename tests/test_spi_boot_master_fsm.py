@@ -57,6 +57,34 @@ class SpiBootMasterFsmTests(unittest.TestCase):
         for frame in frames:
             sbm.decode(bytes.fromhex(frame), sbm.MASTER_TYPES)   # a frame the model accepts
 
+    def test_an_exchange_is_two_transactions_with_ready_between_them(self):
+        exchange = FSM.split("static inline int Sbm_Exchange", 1)[1].split("static inline SbmResult Sbm_Finish", 1)[0]
+        self.assertNotIn("transfer(", exchange)  # no single transaction that both sends and reads
+        self.assertLess(exchange.index("ops->send("), exchange.index("ops->ready("))
+        self.assertLess(exchange.index("ops->ready("), exchange.index("ops->receive("))
+        self.assertLess(exchange.index("ops->receive("), exchange.index("Sbm_AnswerLength("))
+        self.assertLess(exchange.index("Sbm_AnswerLength("), exchange.index("Sbm_Decode("))
+        # the window clocked is the one of the model, and the golden session counts two transactions per request
+        self.assertIn("SBM_ANSWER_WINDOW", exchange)
+        header = (ROOT / "src/mcu_stm32h757/Common/spi_boot_master.h").read_text(encoding="utf-8")
+        self.assertRegex(header, r"#define SBM_ANSWER_WINDOW\s+SBM_MAX_FRAME")
+        self.assertEqual(sbm.ANSWER_WINDOW, 10 + 260)
+        session = VECTORS["session"]
+        self.assertEqual(session["answer_window"], sbm.ANSWER_WINDOW)
+        self.assertEqual(session["transactions"], 2 * len(session["request_frames_hex"]))
+
+    def test_the_vectors_of_the_window_are_what_the_model_says(self):
+        for row in VECTORS["windows"]:
+            window = bytes.fromhex(row["window_hex"])
+            self.assertEqual(len(window), row["bytes"], row["name"])
+            self.assertEqual(sbm.answer_length(window), row["answer_length"], row["name"])
+
+    def test_the_staging_slot_is_prepared_once_after_the_offer_and_before_any_page(self):
+        body = FSM.split("static inline SbmResult Sbm_Receive", 1)[1]
+        self.assertEqual(body.count("ops->stage_begin"), 1)
+        self.assertLess(body.index("Sbm_JudgeOffer"), body.index("ops->stage_begin"))
+        self.assertLess(body.index("ops->stage_begin"), body.index("SBM_T_GET_PAGE"))
+
     def test_the_host_test_is_registered_in_both_runners(self):
         self.assertIn("tests/test_spi_boot_master_fsm.c", (ROOT / "tools/host_tests.py").read_text(encoding="utf-8"))
         self.assertIn("test_spi_boot_master_fsm", (ROOT / "tools" / "build_firmware.py").read_text(encoding="utf-8"))

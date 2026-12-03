@@ -19,6 +19,12 @@
 uint32_t ui_sha256_blocks;
 #endif
 
+#ifdef UI_PIN_HW_HMAC
+/* The HMAC-SHA256 of the hash peripheral of the board (src/mcu_stm32h757/CM7/HashCm7.c): 0 when `out` holds the digest, nonzero when the software has to do it (the peripheral is not started or
+ * did not answer in time). The digest is the same either way. Off by default: the macro is not defined and this file is the code it always was. */
+extern int ui_pin_hw_hmac_sha256(const uint8_t *key, uint32_t key_length, const uint8_t *message, uint32_t message_length, uint8_t out[32]);
+#endif
+
 /* ------------------------------------------------------------------ CRC-32 (the one of zlib) */
 uint32_t ui_crc32(const uint8_t *data, uint32_t length)
 {
@@ -128,6 +134,10 @@ static void sha256_final(sha256_t *s, uint8_t out[32])
 typedef struct {
     sha256_t inner;
     sha256_t outer;
+#ifdef UI_PIN_HW_HMAC
+    uint8_t key[64];
+    uint32_t key_length;
+#endif
 } hmac_t;
 
 static void hmac_start(hmac_t *m, const uint8_t *key, uint32_t key_length)
@@ -136,6 +146,12 @@ static void hmac_start(hmac_t *m, const uint8_t *key, uint32_t key_length)
     for (unsigned i = 0; i < 64; i++) {
         pad[i] = (i < key_length) ? (uint8_t)(key[i] ^ 0x36u) : 0x36u;
     }
+#ifdef UI_PIN_HW_HMAC
+    m->key_length = key_length;
+    for (unsigned i = 0; i < 64; i++) {
+        m->key[i] = (i < key_length) ? key[i] : 0u;
+    }
+#endif
     sha256_init(&m->inner);
     sha256_update(&m->inner, pad, 64);
     for (unsigned i = 0; i < 64; i++) {
@@ -147,6 +163,9 @@ static void hmac_start(hmac_t *m, const uint8_t *key, uint32_t key_length)
 
 static void hmac_finish(const hmac_t *m, const uint8_t *message, uint32_t length, uint8_t out[32])
 {
+#ifdef UI_PIN_HW_HMAC
+    if (ui_pin_hw_hmac_sha256(m->key, m->key_length, message, length, out) == 0) return; /* the peripheral did it */
+#endif
     sha256_t inner = m->inner;
     sha256_t outer = m->outer;
     uint8_t digest[32];
