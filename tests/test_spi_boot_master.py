@@ -274,6 +274,78 @@ class FrameTests(unittest.TestCase):
             sbm.decode(forged, sbm.HOST_TYPES)
 
 
+class TwoTransactionTests(unittest.TestCase):
+    """The order and the answer are two transactions with the READY line between them (decision of the owner)."""
+
+    def test_every_exchange_is_an_order_then_an_answer(self):
+        host = host_for()
+        boot, result = run(host)
+        self.assertEqual(result.status, sbm.ACCEPTED, result.reason)
+        self.assertEqual(host.wire, ["send", "receive"] * result.frames)
+        self.assertEqual(boot.transactions, 2 * result.frames)
+
+    def test_the_answer_comes_in_a_window_that_starts_with_the_frame_and_ends_idle(self):
+        host = host_for()
+        hello = sbm.encode(sbm.T_HELLO, 1, sbm.hello_payload(config(), NONCE))
+        host.send(hello)
+        window = host.receive()
+        self.assertEqual(len(window), sbm.ANSWER_WINDOW)
+        length = sbm.answer_length(window)
+        self.assertEqual(window[0], sbm.SYNC)
+        self.assertGreater(length, 0)
+        self.assertEqual(window[length:], bytes([sbm.IDLE_BYTE]) * (sbm.ANSWER_WINDOW - length))
+        kind, sequence, _ = sbm.decode(window[:length], sbm.HOST_TYPES)
+        self.assertEqual((kind, sequence), (sbm.T_OFFER, 1))
+
+    def test_a_window_clocked_without_an_order_is_all_idle(self):
+        window = host_for().receive()
+        self.assertEqual(window, bytes([sbm.IDLE_BYTE]) * sbm.ANSWER_WINDOW)
+        self.assertEqual(sbm.answer_length(window), 0)
+
+    def test_the_answer_is_never_clocked_before_ready_rises(self):
+        host = host_for()
+        host.ready = False
+        _, result = run(host)
+        self.assertEqual(result.status, sbm.FAILED)
+        self.assertEqual(host.wire, ["send"])
+
+    def test_a_host_that_stays_silent_is_tried_three_times_and_fails(self):
+        host = host_for()
+        host.transaction = lambda frame: b""
+        boot, result = run(host)
+        self.assertEqual(result.status, sbm.FAILED)
+        self.assertEqual(host.wire, ["send", "receive"] * sbm.MAX_RETRIES)
+        self.assertEqual(boot.transactions, 2 * sbm.MAX_RETRIES)
+
+    def test_a_length_field_that_cannot_be_a_frame_is_not_believed(self):
+        frame = sbm.encode(sbm.T_PAGE, 1, b"abcdef")
+        window = frame + bytes([sbm.IDLE_BYTE]) * (sbm.ANSWER_WINDOW - len(frame))
+        self.assertEqual(sbm.answer_length(window), len(frame))
+        too_long = window[:4] + struct.pack("<H", sbm.MAX_PAYLOAD + 1) + window[6:]
+        self.assertEqual(sbm.answer_length(too_long), 0)
+        no_room = window[:4] + struct.pack("<H", sbm.MAX_PAYLOAD) + window[6:]
+        self.assertEqual(sbm.answer_length(no_room[: sbm.ANSWER_WINDOW - 8]), 0)
+        self.assertEqual(sbm.answer_length(window[:5]), 0)
+        self.assertEqual(sbm.answer_length(b"T" + window[1:]), 0)
+
+    def test_a_damaged_length_field_is_asked_again(self):
+        host = host_for()
+        original = host.transaction
+        state = {"left": 1}
+
+        def damaged(frame):
+            answer = bytearray(original(frame))
+            if state["left"] and answer[1] == sbm.T_PAGE:
+                state["left"] -= 1
+                answer[4] ^= 0x02  # the length field now says another size: the CRC no longer fits
+            return bytes(answer)
+
+        host.transaction = damaged
+        boot, result = run(host)
+        self.assertEqual(result.status, sbm.ACCEPTED, result.reason)
+        self.assertEqual(result.frames, 1 + -(-len(blob()) // sbm.MAX_PAGE) + 1 + 1)
+
+
 class FuzzTests(unittest.TestCase):
     def test_whatever_the_link_does_an_unverified_image_is_never_staged_as_valid(self):
         rng = random.Random(7757)

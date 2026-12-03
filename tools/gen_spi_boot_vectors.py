@@ -109,8 +109,27 @@ def build() -> dict:
         offset += length
     sequence += 1
     session_frames.append(sbm.encode(sbm.T_DONE, sequence, b"").hex())
-    session = {"size": SESSION_SIZE, "request_frames_hex": session_frames}
-    return {"schema": 1, "frames": good, "bad_frames": bad, "judge": judge_cfg, "offers": offers, "hello": hello_args, "session": session}
+    # two transactions per exchange: the order, then a window of ANSWER_WINDOW idle bytes in which the answer comes from the start
+    session = {"size": SESSION_SIZE, "request_frames_hex": session_frames, "transactions": 2 * len(session_frames), "answer_window": sbm.ANSWER_WINDOW}
+    idle = bytes([sbm.IDLE_BYTE])
+    offer_frame = sbm.encode(sbm.T_OFFER, 1, sbm.offer_payload(1428, (0, 1, 8), (0, 1, 8), "H757-CM7"))
+    full_frame = sbm.encode(sbm.T_PAGE, 3, struct.pack("<I", 0) + bytes(range(256)))
+    refuse_frame = sbm.encode(sbm.T_REFUSE, 5, b"done")
+    too_long = struct.pack("<BBHH", sbm.SYNC, sbm.T_PAGE, 1, sbm.MAX_PAYLOAD + 1)
+    window_cases = [
+        ("offer", offer_frame + idle * (sbm.ANSWER_WINDOW - len(offer_frame)), len(offer_frame)),
+        ("page_full_fills_the_window", full_frame, len(full_frame)),
+        ("refuse", refuse_frame + idle * (sbm.ANSWER_WINDOW - len(refuse_frame)), len(refuse_frame)),
+        ("silence", idle * sbm.ANSWER_WINDOW, 0),
+        ("sync_not_0x53", b"T" + offer_frame[1:] + idle * (sbm.ANSWER_WINDOW - len(offer_frame)), 0),
+        ("length_more_than_a_frame_carries", too_long + idle * (sbm.ANSWER_WINDOW - len(too_long)), 0),
+        ("shorter_than_a_header", offer_frame[:5], 0),
+        ("frame_does_not_fit_the_window", (offer_frame[:4] + struct.pack("<H", sbm.MAX_PAYLOAD) + offer_frame[6:] + idle * (sbm.ANSWER_WINDOW - len(offer_frame)))[:100], 0),
+    ]
+    windows = [{"name": n, "window_hex": w.hex(), "bytes": len(w), "answer_length": sbm.answer_length(w)} for n, w, _ in window_cases]
+    for (name, _, expected), row in zip(window_cases, windows, strict=True):
+        assert row["answer_length"] == expected, name
+    return {"schema": 2, "frames": good, "bad_frames": bad, "judge": judge_cfg, "offers": offers, "hello": hello_args, "session": session, "windows": windows}
 
 
 def render_header(vectors: dict) -> str:
@@ -118,6 +137,7 @@ def render_header(vectors: dict) -> str:
     out.append("typedef struct { const char *name; unsigned type; unsigned sequence; const char *payload_hex; const char *frame_hex; int host; } SbmFrameVector;")
     out.append("typedef struct { const char *name; const char *frame_hex; int host; int status; } SbmBadFrameVector;")
     out.append("typedef struct { const char *name; const char *payload_hex; unsigned size; const char *target; int verdict; } SbmOfferVector;")
+    out.append("typedef struct { const char *name; const char *window_hex; unsigned bytes; unsigned answer_length; } SbmWindowVector;")
     out.append("")
     out.append("static const SbmFrameVector SBM_FRAMES[] = {")
     for f in vectors["frames"]:
@@ -130,6 +150,10 @@ def render_header(vectors: dict) -> str:
     out.append("static const SbmOfferVector SBM_OFFERS[] = {")
     for o in vectors["offers"]:
         out.append(f'    {{"{o["name"]}", "{o["payload_hex"]}", {o["size"]}u, "{o["target"]}", {o["verdict"]}}},')
+    out.append("};")
+    out.append("static const SbmWindowVector SBM_WINDOWS[] = {")
+    for w in vectors["windows"]:
+        out.append(f'    {{"{w["name"]}", "{w["window_hex"]}", {w["bytes"]}u, {w["answer_length"]}u}},')
     out.append("};")
     j = vectors["judge"]
     out.append(f'#define SBM_JUDGE_MAX_IMAGE_BYTES {j["max_image_bytes"]}u')
@@ -144,6 +168,8 @@ def render_header(vectors: dict) -> str:
     s = vectors["session"]
     out.append(f'#define SBM_SESSION_SIZE {s["size"]}u')
     out.append(f'#define SBM_SESSION_REQUESTS {len(s["request_frames_hex"])}u')
+    out.append(f'#define SBM_SESSION_TRANSACTIONS {s["transactions"]}u')
+    out.append(f'#define SBM_SESSION_ANSWER_WINDOW {s["answer_window"]}u')
     out.append("static const char *const SBM_SESSION_FRAMES[] = {")
     for frame in s["request_frames_hex"]:
         out.append(f'    "{frame}",')

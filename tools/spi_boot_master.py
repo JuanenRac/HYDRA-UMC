@@ -14,7 +14,11 @@ adds only checks that refuse earlier (a target or a minimum bootloader that does
 The mode is OFF by default (`BootConfig.spi_master_enabled`, `HYDRA_BOOT_SPI_MASTER` in the firmware build): with it off the model does not touch the link and the
 update goes on over CAN as before. The READY line is the one the host raises when it has something to ask for: the master clocks, the slave warns.
 
-Frames (little endian, 6 + payload + 4 bytes), one per transaction, the answer on the next transaction once READY is high:
+Every exchange is two SPI transactions with the READY line between them: the order goes out in the first (what the host shifts out then is discarded), the host raises READY
+when its answer is ready, and the second clocks a window of ANSWER_WINDOW idle bytes and reads the answer from the start of it. The length field of the frame says how much of
+the window is the answer; the rest is idle (0xFF).
+
+Frames (little endian, 6 + payload + 4 bytes), one per transaction:
 
     0x53 'S' | type | sequence u16 | length u16 | payload (at most 260: a page of 256 bytes and its offset) | CRC-32 of everything before it
 
@@ -34,6 +38,8 @@ SYNC = 0x53
 MAX_PAGE = 256  # bytes of image per page
 MAX_PAYLOAD = MAX_PAGE + 4  # a page frame carries its offset in front
 FRAME_OVERHEAD = 6 + 4
+ANSWER_WINDOW = FRAME_OVERHEAD + MAX_PAYLOAD  # the bytes clocked in the second transaction of an exchange
+IDLE_BYTE = 0xFF
 T_HELLO, T_GET_PAGE, T_GET_TOKEN, T_DONE = 0x01, 0x02, 0x03, 0x04
 T_OFFER, T_PAGE, T_TOKEN, T_REFUSE = 0x81, 0x82, 0x83, 0x8F
 MASTER_TYPES = {T_HELLO, T_GET_PAGE, T_GET_TOKEN, T_DONE}
@@ -70,6 +76,17 @@ def decode(frame: bytes, allowed: set[int]) -> tuple[int, int, bytes]:
     if kind not in allowed:
         raise FrameError(f"unexpected frame type 0x{kind:02X}")
     return kind, sequence, frame[6 : 6 + length]
+
+
+def answer_length(window: bytes) -> int:
+    """The length of the frame that starts the window of the second transaction, or 0 when the window does not start with a frame (shorter than a header, no sync byte, a
+    length field no frame can have, or a frame that would not fit the window). Nothing is believed yet: `decode` checks the CRC over exactly this many bytes."""
+    if len(window) < 6 or window[0] != SYNC:
+        return 0
+    length = struct.unpack_from("<H", window, 4)[0]
+    if length > MAX_PAYLOAD or FRAME_OVERHEAD + length > len(window):
+        return 0
+    return FRAME_OVERHEAD + length
 
 
 @dataclass
@@ -155,12 +172,26 @@ class SpiHost:
         self.oversize_offer: int | None = None
         self.requests: list[tuple[int, bytes]] = []
         self.answers = 0
+        self.wire: list[str] = []  # "send" and "receive" in the order the two transactions happened
         self._corrupted = 0
+        self._staged_answer = b""
 
     def is_ready(self) -> bool:
         return self.ready and (self.drop_ready_after is None or self.answers < self.drop_ready_after)
 
+    def send(self, frame: bytes) -> None:
+        """The first transaction of an exchange: the order goes in and the host prepares its answer. What it shifts out meanwhile is nothing."""
+        self.wire.append("send")
+        self._staged_answer = self.transaction(frame)
+
+    def receive(self) -> bytes:
+        """The second transaction: ANSWER_WINDOW idle bytes are clocked and the answer is shifted out from the start of the window, the rest of it idle."""
+        self.wire.append("receive")
+        answer, self._staged_answer = self._staged_answer, b""
+        return (answer + bytes([IDLE_BYTE]) * ANSWER_WINDOW)[:ANSWER_WINDOW]
+
     def transaction(self, frame: bytes) -> bytes:
+        """What the host answers to one order (the answer itself, before it is put in a window)."""
         kind, sequence, payload = decode(frame, MASTER_TYPES)
         self.requests.append((kind, payload))
         self.answers += 1
@@ -190,6 +221,7 @@ class SpiMasterBootloader:
         self.sequence = 0
         self.nonce = b"\x00" * ih.NONCE_SIZE
         self.frames = 0
+        self.transactions = 0
 
     def _exchange(self, host: SpiHost, kind: int, payload: bytes) -> tuple[int, bytes]:
         """One request and its answer, with the retries a damaged frame deserves. Raises FrameError when the link cannot be used."""
@@ -200,8 +232,9 @@ class SpiMasterBootloader:
             expected = self.sequence
             self.frames += 1
             try:
-                # the request goes out; the answer is read once READY is high
-                answer_frame = host.transaction(encode(kind, expected, payload))
+                # the order goes out in the first transaction; the answer is read in the second, once READY is high
+                self.transactions += 1
+                host.send(encode(kind, expected, payload))
             except FrameError as error:
                 last = error
                 continue
@@ -209,8 +242,13 @@ class SpiMasterBootloader:
                 polls += 1
                 if polls > self.config.ready_timeout_polls:
                     raise FrameError("the host never raised READY")
+            self.transactions += 1
+            window = host.receive()
             try:
-                answer, sequence, body = decode(answer_frame, HOST_TYPES)
+                length = answer_length(window)
+                if length == 0:
+                    raise FrameError("the window does not start with a frame")
+                answer, sequence, body = decode(window[:length], HOST_TYPES)
             except FrameError as error:
                 last = error
                 continue

@@ -288,6 +288,7 @@
               "trp": 3,
               "trcd": 3
             },
+            "pins_file": "config/sdram_pins.cfg: the data, address, bank-address and byte-lane pins, the clock and the strobes (the alternate function 12 of the FMC, one place each on this chip) and the write enable PC0 of the CubeMX project; to confirm against the netlist",
             "banks": [
               {
                 "region": "SDRAM_BANK1",
