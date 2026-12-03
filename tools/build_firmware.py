@@ -96,7 +96,7 @@ class Compile:
 
     def __post_init__(self) -> None:
         # the sources default to the H757; a test that names no platform keeps the meaning it was written with (the explicit H745 profile)
-        if not any("PLATFORM" in d for d in self.defines):
+        if any("mcu_stm32h757" in i for i in self.includes) and not any("PLATFORM" in d for d in self.defines):
             object.__setattr__(self, "defines", (*self.defines, "-DHYDRA_DEFAULT_PLATFORM_H757=0"))
 
     def command(self, root: str, cc: str, tweetnacl_object: str) -> list[str]:
