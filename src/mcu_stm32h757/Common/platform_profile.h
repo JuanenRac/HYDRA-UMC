@@ -13,10 +13,13 @@
 #define HYDRA_OWNER_CM7 7
 
 #if !defined(HYDRA_PLATFORM_H745) && !defined(HYDRA_PLATFORM_H757)
-#if defined(HYDRA_DEFAULT_PLATFORM_H757) && HYDRA_DEFAULT_PLATFORM_H757
-#define HYDRA_PLATFORM_H757 1 /* the board of production, chosen as the default by the switch (off as it ships) */
+#ifndef HYDRA_DEFAULT_PLATFORM_H757
+#define HYDRA_DEFAULT_PLATFORM_H757 1 /* the board of production is the default; -DHYDRA_DEFAULT_PLATFORM_H757=0 builds the H745 of the earlier bench */
+#endif
+#if HYDRA_DEFAULT_PLATFORM_H757
+#define HYDRA_PLATFORM_H757 1
 #else
-#define HYDRA_PLATFORM_H745 1 /* what the sources build for today */
+#define HYDRA_PLATFORM_H745 1 /* the explicit profile of the earlier bench board */
 #endif
 #endif
 #if defined(HYDRA_PLATFORM_H745) && defined(HYDRA_PLATFORM_H757)

@@ -94,6 +94,11 @@ class Compile:
     sources: tuple[str, ...] = ()
     quiet: bool = True
 
+    def __post_init__(self) -> None:
+        # the sources default to the H757; a test that names no platform keeps the meaning it was written with (the explicit H745 profile)
+        if not any("PLATFORM" in d for d in self.defines):
+            object.__setattr__(self, "defines", (*self.defines, "-DHYDRA_DEFAULT_PLATFORM_H757=0"))
+
     def command(self, root: str, cc: str, tweetnacl_object: str) -> list[str]:
         sources = [tweetnacl_object if s == TWEETNACL else f"{root}/{s}" for s in self.sources]
         return [
@@ -177,7 +182,7 @@ def host_cases(root: str) -> list[Case]:
     cases.append(_t("spi_boot_master_fsm host logic tests passed", "host_tests_spi_boot_master_fsm", "test_spi_boot_master_fsm", [H757_COMMON, "tests"], quiet=False))
     cases.append(_t("clock_tree host logic tests passed", "host_tests_clock_tree", "test_clock_tree", [H757_COMMON], ["-DHYDRA_PLATFORM_H757"], quiet=False))
     for variant, label in (
-        (("-DEXPECT_PLATFORM=745",), "default"),
+        (("-DEXPECT_PLATFORM=757",), "default"),
         (("-DEXPECT_PLATFORM=745", "-DHYDRA_DEFAULT_PLATFORM_H757=0"), "-DHYDRA_DEFAULT_PLATFORM_H757=0"),
         (("-DEXPECT_PLATFORM=757", "-DHYDRA_DEFAULT_PLATFORM_H757=1"), "-DHYDRA_DEFAULT_PLATFORM_H757=1"),
         (("-DEXPECT_PLATFORM=757", "-DHYDRA_PLATFORM_H757"), "-DHYDRA_PLATFORM_H757"),
@@ -1182,7 +1187,7 @@ class Stage2:
         self.cflags_cm4 = self.h7_flags("CM4")
         self.ld_cm7 = ["-mcpu=cortex-m7", "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-specs=nano.specs", "-specs=nosys.specs", "-Wl,--gc-sections"]
         self.ld_cm4 = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-specs=nano.specs", "-specs=nosys.specs", "-Wl,--gc-sections"]
-        self.cflags_cm7_app = [*self.cflags_cm7, f"-I{self.root}/src/mcu_stm32h757/CM7", f"-I{self.freertos}/include", f"-I{self.freertos}/portable/GCC/ARM_CM7/r0p1"]
+        self.cflags_cm7_app = [*self.cflags_cm7, f"-I{self.root}/src/mcu_stm32h757/CM7", f"-I{self.root}/src/mcu_stm32h757/Common", f"-I{self.freertos}/include", f"-I{self.freertos}/portable/GCC/ARM_CM7/r0p1"]
         self.cflags_cm4_app = [*self.cflags_cm4, f"-I{self.root}/src/mcu_stm32h757/CM4", f"-I{self.freertos}/include", f"-I{self.freertos}/portable/GCC/ARM_CM4F"]
         if self.compile_freertos(self.cflags_cm7_app, f"{self.freertos}/portable/GCC/ARM_CM7/r0p1", f"{h7}/cm7_freertos_obj"):
             r.ok("FreeRTOS kernel (ARM_CM7/r0p1 port) compiled for CM7")
@@ -1519,6 +1524,16 @@ class Stage2:
             r.ok("CM7 SDRAM driver (FMC) compiles for the H757 platform")
         else:
             r.fail("CM7 SDRAM driver (FMC) does NOT compile for the H757 platform - see errors above")
+            failed = True
+        main_obj = f"{h7}/cm7_main_bringup_check_obj"
+        self.makedirs(main_obj)
+        if self.gcc(
+            self.cflags_cm7_app, "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_SDRAM_FMC=1", f"-I{root}/src/mcu_stm32h757/CM7", "-x", "c", "-c",
+            f"{root}/src/mcu_stm32h757/CM7/STM32H757XI_CM7_main.c", "-o", f"{main_obj}/main.o",
+        ) == 0:
+            r.ok("CM7 main compiles with the start-up on and the tick at the clock of the tree")
+        else:
+            r.fail("CM7 main does NOT compile with the start-up on - see errors above")
             failed = True
         bring_obj = f"{h7}/cm7_bringup_h757_check_obj"
         self.makedirs(bring_obj)

@@ -47,6 +47,11 @@ class HostTest:
     needs_tweetnacl: bool = False
     syntax_only: bool = False
 
+    def __post_init__(self) -> None:
+        # the sources default to the H757; a test that names no platform keeps the meaning it was written with (the explicit H745 profile)
+        if not any('PLATFORM' in d for d in self.defines):
+            object.__setattr__(self, 'defines', (*self.defines, 'HYDRA_DEFAULT_PLATFORM_H757=0'))
+
 
 def table() -> list[HostTest]:
     tests = [HostTest("relay_rx_queue", "tests/test_relay_rx_queue.c", ("tests", "src"))]
@@ -73,7 +78,7 @@ def table() -> list[HostTest]:
                  extra_sources=(f"{H7}/CM7/Fdcan1Start.c",)),
         HostTest("spi_boot_master_fsm", "tests/test_spi_boot_master_fsm.c", (f"{H7}/Common", "tests")),
         HostTest("clock_tree@h757", "tests/test_clock_tree.c", (f"{H7}/Common",), defines=("HYDRA_PLATFORM_H757",)),
-        HostTest("platform_default@h745", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=745",)),
+        HostTest("platform_default@h757_default", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=757",)),
         HostTest("platform_default@h745_switch_off", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=745", "HYDRA_DEFAULT_PLATFORM_H757=0")),
         HostTest("platform_default@h757_switch_on", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=757", "HYDRA_DEFAULT_PLATFORM_H757=1")),
         HostTest("platform_default@h757_named", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=757", "HYDRA_PLATFORM_H757")),

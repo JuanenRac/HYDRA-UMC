@@ -10,8 +10,8 @@
     python tools/gen_platform_header.py --check   exit 1 when the header is not what the profiles say
 
 The header holds, for each profile, the SPI role of the link to the host, the owner of each peripheral, the bit timing of the stack bus and the regions of the memory map,
-and selects one profile with `HYDRA_PLATFORM` (`HYDRA_PLATFORM_H745` is the default, because that is what the sources build for today; `HYDRA_PLATFORM_H757` selects the
-board of production, and `-DHYDRA_DEFAULT_PLATFORM_H757=1` makes it the default of a build that names no platform; the switch ships off and a platform named on the command line always wins). `HYDRA_SPI_ROLE` may be set on the command line (`HYDRA_SPI_ROLE_MASTER` or `HYDRA_SPI_ROLE_SLAVE`) and otherwise follows the profile: master on the H757,
+and selects one profile with `HYDRA_PLATFORM` (`HYDRA_PLATFORM_H757`, the board of production, is the default; `HYDRA_PLATFORM_H745` or `-DHYDRA_DEFAULT_PLATFORM_H757=0` selects the explicit profile of the earlier bench board,
+and a platform named on the command line always wins). `HYDRA_SPI_ROLE` may be set on the command line (`HYDRA_SPI_ROLE_MASTER` or `HYDRA_SPI_ROLE_SLAVE`) and otherwise follows the profile: master on the H757,
 slave on the H745 (the CM5 path). The stack-bus timing of the CM4 sources is read from it. Evidence: simulator (the header is checked against the profiles)."""
 from __future__ import annotations
 
@@ -50,10 +50,13 @@ def render(document: dict | None = None) -> str:
     w("#define HYDRA_OWNER_CM7 7")
     w("")
     w("#if !defined(HYDRA_PLATFORM_H745) && !defined(HYDRA_PLATFORM_H757)")
-    w("#if defined(HYDRA_DEFAULT_PLATFORM_H757) && HYDRA_DEFAULT_PLATFORM_H757")
-    w("#define HYDRA_PLATFORM_H757 1 /* the board of production, chosen as the default by the switch (off as it ships) */")
+    w("#ifndef HYDRA_DEFAULT_PLATFORM_H757")
+    w("#define HYDRA_DEFAULT_PLATFORM_H757 1 /* the board of production is the default; -DHYDRA_DEFAULT_PLATFORM_H757=0 builds the H745 of the earlier bench */")
+    w("#endif")
+    w("#if HYDRA_DEFAULT_PLATFORM_H757")
+    w("#define HYDRA_PLATFORM_H757 1")
     w("#else")
-    w("#define HYDRA_PLATFORM_H745 1 /* what the sources build for today */")
+    w("#define HYDRA_PLATFORM_H745 1 /* the explicit profile of the earlier bench board */")
     w("#endif")
     w("#endif")
     w("#if defined(HYDRA_PLATFORM_H745) && defined(HYDRA_PLATFORM_H757)")
