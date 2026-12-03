@@ -28,6 +28,7 @@
 #include "ipc_mailbox.h"
 #include "ipc_hal.h"
 #include "boot_decision.h"
+#include "BootSpiMaster.h"
 
 IWDG_HandleTypeDef hiwdg;
 
@@ -96,6 +97,15 @@ int main(void) {
     __HAL_RCC_HSEM_CLK_ENABLE();
 
     uint8_t app_valid = ApplicationIsValid();
+
+#if HYDRA_BOOT_SPI_MASTER
+    // The bootloader as SPI master (docs/SPI_BOOT_MASTER.md): when the host has something to offer, ask for it. An accepted image is installed and the chip reset inside the attempt; every other end comes back here
+    // and the start goes on as without the mode (the update over CAN is never taken away).
+    if (BootSpiMaster_Open() && BootSpiMaster_HostHasSomething()) {
+        (void)BootSpiMaster_Attempt();
+        app_valid = ApplicationIsValid();
+    }
+#endif
 
     // Listening window: same ~600ms as every other bootloader, except here
     // it's "wait for CM4 to relay a command" instead of "wait for a bus

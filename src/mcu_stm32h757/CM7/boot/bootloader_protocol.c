@@ -21,6 +21,7 @@
 #include "bootloader_crypto.h"
 #include "bootloader_flash.h"
 #include "bootloader_nor.h"
+#include "BootSpiMaster.h" // the bootloader as SPI master towards the Jetson (HYDRA_BOOT_SPI_MASTER, off as it ships)
 #include "update_signature.h"
 #include "update_verify.h"
 #include "readout_gate.h" // read-out protection gate for the read-back (off by default)
@@ -32,7 +33,13 @@
 // both halves of its handshake finished; when it is not free the answer is DROPPED rather than blocking indefinitely (the same "best-effort" reasoning as every other tier's own send
 // helpers), and the frame is not touched. Single-producer/single-consumer: this core is the only writer of .resp. Every core releases only the semaphore it took itself (ipc_link.h).
 static uint8_t ipc_resp_seq;
+#if HYDRA_BOOT_SPI_MASTER
+static uint8_t bsm_quiet; // set while an attempt of the SPI master mode runs: its answers are not for the CM4 to relay
+#endif
 static void IPC_SendResponse(uint8_t frame_type, const uint8_t *data, uint8_t dlc) {
+#if HYDRA_BOOT_SPI_MASTER
+    if (bsm_quiet) return;
+#endif
     (void)Ipc_PostResponse(&IPC_HAL_OPS, 0, IPC_MAILBOX, &ipc_resp_seq, frame_type, data, dlc);
 }
 
@@ -476,3 +483,7 @@ void HandleEndUpdate(uint8_t *data) {
     HAL_Delay(600); // let the status frame actually get out before resetting
     NVIC_SystemReset();
 }
+
+#if HYDRA_BOOT_SPI_MASTER
+#include "boot_spi_master_glue.h" // the staging and the verification of the SPI master mode: the handlers of the CAN update, fed from the SPI link
+#endif

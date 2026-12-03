@@ -112,6 +112,22 @@ int main(void)
         CHECK(Sbm_ParseOffer(payload, SBM_OFFER_BYTES, &offer) == 1 && strlen(offer.target) == SBM_TARGET_BYTES, "a full target name");
     }
 
+    /* the window of the second transaction: the length of the frame that starts it, or 0 when it does not start with a frame */
+    CHECK(SBM_ANSWER_WINDOW == SBM_MAX_FRAME, "the window holds the longest frame");
+    for (unsigned i = 0; i < sizeof SBM_WINDOWS / sizeof SBM_WINDOWS[0]; i++) {
+        uint8_t window[SBM_ANSWER_WINDOW];
+        const uint32_t got = from_hex(SBM_WINDOWS[i].window_hex, window, sizeof window);
+        CHECK(got == SBM_WINDOWS[i].bytes, SBM_WINDOWS[i].name);
+        CHECK(Sbm_AnswerLength(window, got) == SBM_WINDOWS[i].answer_length, SBM_WINDOWS[i].name);
+        if (SBM_WINDOWS[i].answer_length != 0u) {
+            /* what the length says is exactly the frame: it decodes */
+            uint8_t type = 0;
+            uint16_t sequence = 0, length = 0;
+            const uint8_t *payload = 0;
+            CHECK(Sbm_Decode(window, SBM_WINDOWS[i].answer_length, 1, &type, &sequence, &payload, &length) == SBM_OK, SBM_WINDOWS[i].name);
+        }
+    }
+
     if (failures == 0) {
         printf("spi_boot_master host test: all checks passed\n");
         return 0;

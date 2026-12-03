@@ -120,6 +120,19 @@ static inline SbmStatus Sbm_Decode(const uint8_t *frame, uint32_t bytes, int wan
     return SBM_OK;
 }
 
+/* The answer of the host comes in its own transaction (the second one of an exchange, after READY): the master clocks a window of SBM_ANSWER_WINDOW bytes and the host fills it from
+ * the start with one frame, the rest being idle bytes. The length field of the header says how long the frame is. This returns the length of the frame that starts the window
+ * (header, payload and CRC), or 0 when the window does not start with a frame: it is shorter than a header, the sync byte is not 0x53, the length field is more than any frame
+ * carries, or the frame would not fit the window. Nothing is believed yet: the CRC is checked by Sbm_Decode over exactly this many bytes. */
+#define SBM_ANSWER_WINDOW SBM_MAX_FRAME
+static inline uint32_t Sbm_AnswerLength(const uint8_t *window, uint32_t available)
+{
+    if (available < SBM_HEADER_BYTES || window[0] != SBM_SYNC) return 0u;
+    const uint16_t len = Sbm_Get16(window + 4);
+    if (len > SBM_MAX_PAYLOAD || (uint32_t)SBM_OVERHEAD + len > available) return 0u;
+    return (uint32_t)SBM_OVERHEAD + len;
+}
+
 /* HELLO: hardware id, link address, installed version, the nonce of the session and the version of the bootloader (36 bytes). */
 static inline uint32_t Sbm_BuildHello(uint8_t *out, uint16_t sequence, uint32_t hw_id, uint32_t link_address, const uint16_t installed[3], const uint8_t nonce[SBM_NONCE_BYTES], const uint16_t bootloader[3])
 {
