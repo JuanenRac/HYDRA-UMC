@@ -60,6 +60,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "stm32h7xx_hal.h"
+#include "Cm7Bringup.h" /* an empty unit while HYDRA_CM7_BRINGUP is 0 */
 
 static IWDG_HandleTypeDef hiwdg;
 
@@ -102,6 +103,18 @@ int main(void)
   }
 
   HAL_Init();
+
+#if HYDRA_CM7_BRINGUP
+  /* The start-up of the H757 board (clock first, then the external memory; Cm7Bringup.h). A required stage that failed leaves the machine in its safe state: nothing
+   * else is started and the watchdog resets the chip. The tick of the scheduler follows the clock the first stage set up (FreeRTOSConfig.h). */
+  {
+    Cm7BringupReport bringup;
+    if (Cm7Bringup_Start(&bringup) != 0) {
+      __disable_irq();
+      for (;;) { }
+    }
+  }
+#endif
 
   /* Real clock tree (HSE + PLL1 to 480 MHz) and dual-core bring-up (CM4
    * release, D3 domain, HSEM) both still TODO - see this file's own header.

@@ -66,19 +66,19 @@ class PlatformHeaderTests(unittest.TestCase):
                 self.assertEqual(number(values[f"{base}_ORIGIN"]), region["origin"], f"{name} {region['name']}")
                 self.assertEqual(number(values[f"{base}_LENGTH"]), region["length"], f"{name} {region['name']}")
 
-    def test_the_production_board_can_be_the_default_only_through_a_switch_that_ships_off(self):
-        block = self.text.split("#if !defined(HYDRA_PLATFORM_H745) && !defined(HYDRA_PLATFORM_H757)", 1)[1].split("#endif", 2)
-        self.assertIn("#if defined(HYDRA_DEFAULT_PLATFORM_H757) && HYDRA_DEFAULT_PLATFORM_H757", block[0])
-        self.assertLess(block[0].index("#define HYDRA_PLATFORM_H757 1"), block[0].index("#define HYDRA_PLATFORM_H745 1"))
-        # no workflow sets it and the compile steps of the build do not: only the host tests of the header try it
+    def test_the_production_board_is_the_default_and_the_earlier_board_is_an_explicit_profile(self):
+        block = self.text.split("#if !defined(HYDRA_PLATFORM_H745) && !defined(HYDRA_PLATFORM_H757)", 1)[1].split("#endif", 3)
+        self.assertIn("#ifndef HYDRA_DEFAULT_PLATFORM_H757", block[0])
+        self.assertIn("#define HYDRA_DEFAULT_PLATFORM_H757 1", block[0])
+        self.assertLess(block[1].index("#define HYDRA_PLATFORM_H757 1"), block[1].index("#define HYDRA_PLATFORM_H745 1"))
+        # the only workflow that builds the earlier board names it, with the switch at 0 (the comparison of the images of that profile)
         for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
-            self.assertNotIn("HYDRA_DEFAULT_PLATFORM_H757", path.read_text(encoding="utf-8"), path.name)
-        build = (ROOT / "tools" / "build_firmware.py").read_text(encoding="utf-8")
-        for line in build.splitlines():
-            if "HYDRA_DEFAULT_PLATFORM_H757" in line:
-                self.assertTrue("EXPECT_PLATFORM" in line or "host_tests_clock_config_default" in line, line.strip())
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "HYDRA_DEFAULT_PLATFORM_H757" in line and not line.lstrip().startswith("#"):
+                    self.assertEqual(path.name, "h745-invariance.yml", line.strip())
+                    self.assertIn("HYDRA_DEFAULT_PLATFORM_H757=0", line)
 
-    def test_the_default_platform_is_the_one_the_sources_build_for_and_its_role_is_slave(self):
+    def test_the_explicit_h745_profile_keeps_the_role_of_the_cm5_path(self):
         self.assertIn("#define HYDRA_PLATFORM_H745 1", self.text)
         self.assertEqual(block(self.text, "HYDRA_PLATFORM_H745")["HYDRA_SPI_ROLE"], "HYDRA_SPI_ROLE_SLAVE")
 
