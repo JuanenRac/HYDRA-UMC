@@ -4,7 +4,7 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
-"""Writes tests/zones_frame_vectors.h: scenarios for the filter of the brain on identifier 0x002, run through the Python reference (tools/zones_frame.py) so that the C twin
+"""Writes tests/zones_frame_vectors.h: scenarios for the filter of the brain on identifier 0x004, run through the Python reference (tools/zones_frame.py) so that the C twin
 (src/mcu_stm32h757/CM4/zones_frame.h) is held to the same answers.
 
     python tools/gen_zones_vectors.py           write the header
@@ -36,16 +36,16 @@ def bad_crc(data: bytes) -> bytes:
 
 
 SCENARIOS = {
-    "stop_request_and_a_wrong_identifier": [("F", 0, 2, stop()), ("F", 10, 3, stop()), ("F", 20, 0x600, stop())],
-    "a_damaged_frame_can_only_stop": [("F", 0, 2, bad_crc(stop())), ("F", 5, 2, stop()[:7]), ("F", 6, 2, z.frame(z.KIND_STOP, 1, version=2)), ("F", 7, 2, hb(1)[:3] + b"\xff" * 5)],
-    "heartbeats_then_silence_trips_once": [("F", 0, 2, hb(1)), ("T", 500, 0, b""), ("F", 600, 2, hb(2)), ("T", 1500, 0, b""), ("T", 1700, 0, b""), ("T", 1800, 0, b"")],
-    "armed_again_by_the_next_heartbeat": [("F", 0, 2, hb(1)), ("T", 1200, 0, b""), ("F", 2000, 2, hb(2)), ("T", 2500, 0, b""), ("T", 3100, 0, b"")],
+    "stop_request_and_a_wrong_identifier": [("F", 0, z.ZONES_CAN_ID, stop()), ("F", 10, 3, stop()), ("F", 20, 0x600, stop())],
+    "a_damaged_frame_can_only_stop": [("F", 0, z.ZONES_CAN_ID, bad_crc(stop())), ("F", 5, z.ZONES_CAN_ID, stop()[:7]), ("F", 6, z.ZONES_CAN_ID, z.frame(z.KIND_STOP, 1, version=2)), ("F", 7, z.ZONES_CAN_ID, hb(1)[:3] + b"\xff" * 5)],
+    "heartbeats_then_silence_trips_once": [("F", 0, z.ZONES_CAN_ID, hb(1)), ("T", 500, 0, b""), ("F", 600, z.ZONES_CAN_ID, hb(2)), ("T", 1500, 0, b""), ("T", 1700, 0, b""), ("T", 1800, 0, b"")],
+    "armed_again_by_the_next_heartbeat": [("F", 0, z.ZONES_CAN_ID, hb(1)), ("T", 1200, 0, b""), ("F", 2000, z.ZONES_CAN_ID, hb(2)), ("T", 2500, 0, b""), ("T", 3100, 0, b"")],
     "no_trip_before_the_first_heartbeat": [("T", 0, 0, b""), ("T", 5000, 0, b""), ("T", 100000, 0, b"")],
-    "a_replayed_heartbeat_does_not_keep_it_alive": [("F", 0, 2, hb(5)), ("F", 800, 2, hb(5)), ("F", 900, 2, hb(4)), ("T", 1100, 0, b"")],
-    "the_sequence_wraps": [("F", 0, 2, hb(65535)), ("F", 500, 2, hb(0)), ("F", 1000, 2, hb(65000)), ("T", 1400, 0, b""), ("T", 1600, 0, b"")],
-    "an_unknown_kind_is_ignored_but_a_stop_after_it_is_not": [("F", 0, 2, z.frame(9, 1)), ("F", 10, 2, stop(2))],
-    "the_clock_wraps": [("F", 0xFFFFFF00, 2, hb(1)), ("T", 0x100, 0, b""), ("T", 0x300, 0, b"")],
-    "a_stop_after_heartbeats_still_trips_and_so_does_the_silence_after": [("F", 0, 2, hb(1)), ("F", 100, 2, stop(2)), ("T", 1200, 0, b"")],
+    "a_replayed_heartbeat_does_not_keep_it_alive": [("F", 0, z.ZONES_CAN_ID, hb(5)), ("F", 800, z.ZONES_CAN_ID, hb(5)), ("F", 900, z.ZONES_CAN_ID, hb(4)), ("T", 1100, 0, b"")],
+    "the_sequence_wraps": [("F", 0, z.ZONES_CAN_ID, hb(65535)), ("F", 500, z.ZONES_CAN_ID, hb(0)), ("F", 1000, z.ZONES_CAN_ID, hb(65000)), ("T", 1400, 0, b""), ("T", 1600, 0, b"")],
+    "an_unknown_kind_is_ignored_but_a_stop_after_it_is_not": [("F", 0, z.ZONES_CAN_ID, z.frame(9, 1)), ("F", 10, z.ZONES_CAN_ID, stop(2))],
+    "the_clock_wraps": [("F", 0xFFFFFF00, z.ZONES_CAN_ID, hb(1)), ("T", 0x100, 0, b""), ("T", 0x300, 0, b"")],
+    "a_stop_after_heartbeats_still_trips_and_so_does_the_silence_after": [("F", 0, z.ZONES_CAN_ID, hb(1)), ("F", 100, z.ZONES_CAN_ID, stop(2)), ("T", 1200, 0, b"")],
 }
 
 

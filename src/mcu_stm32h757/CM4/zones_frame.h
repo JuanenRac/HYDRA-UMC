@@ -3,7 +3,7 @@
  * Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
  * GPL-3.0-or-later - see LICENSE
  * =============================================================================
- * zones_frame.h - the filter of the brain for the frame of the safety-zones service on identifier 0x002 (HAL-free, host-testable). The twin of tools/zones_frame.py (read its header):
+ * zones_frame.h - the filter of the brain for the frame of the safety-zones service on identifier 0x004 (HAL-free, host-testable). The twin of tools/zones_frame.py (read its header):
  * the brain has its OWN filter for the identifier, checks the frame and asks for a TRIP with the reason safety-zone (ESTOP_REASON_SAFETY_ZONE) when the frame is a stop request, is damaged
  * (a damaged frame can only cause a stop) or when the heartbeats that had started stop coming. A heartbeat refreshes the clock only when its sequence is newer. It never trips before the
  * first heartbeat and is armed again by the next one after a loss. The switch HYDRA_ZONES_CAN_FILTER ships off: with it off every function answers 0 and the brain does not even
@@ -21,7 +21,7 @@
 #define ZONES_MAX_AGE_MS 1000u /* the oldest heartbeat that still counts; the service sends one every 100 ms */
 #endif
 
-#define ZONES_CAN_ID 0x002u
+#define ZONES_CAN_ID 0x004u
 #define ZONES_KIND_STOP 0x01u
 #define ZONES_KIND_HEARTBEAT 0x02u
 #define ZONES_VERSION 1u
