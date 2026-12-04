@@ -165,6 +165,7 @@ jobs:
         env:
           HYDRA_UMC_CI: "1"
           HYDRA_UMC_RELEASE: "0"
+          HYDRA_EXTRA_CFLAGS: "-DHYDRA_DEFAULT_PLATFORM_H757=0" # the explicit H745 profile: the comparison is of the images of that profile
         shell: bash
         run: |
           set -euo pipefail

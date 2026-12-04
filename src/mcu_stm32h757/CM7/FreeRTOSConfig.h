@@ -26,7 +26,16 @@
 #define configUSE_PREEMPTION                     1
 #define configUSE_IDLE_HOOK                      0
 #define configUSE_TICK_HOOK                      1 /* drives vApplicationTickHook() -> HAL_IncTick(), see the .c file's own header comment - without this, HAL_GetTick()/HAL_Delay() silently break once FreeRTOS owns SysTick */
+#if defined(HYDRA_CM7_BRINGUP) && HYDRA_CM7_BRINGUP && defined(HYDRA_RCC_CM7) && HYDRA_RCC_CM7
+/* the start-up of the CM7 sets the clock tree of the H757 board up before the scheduler starts: the tick follows the core clock of that tree */
+#include "clock_tree.h"
+#ifndef HYDRA_CLOCK_SYSCLK_HZ
+#error "the clock set-up of the CM7 is for the H757 platform: build with the H757 profile"
+#endif
+#define configCPU_CLOCK_HZ                       (HYDRA_CLOCK_SYSCLK_HZ)
+#else
 #define configCPU_CLOCK_HZ                       (64000000UL) /* HSI64 reset default - see this file's own header */
+#endif
 #define configTICK_RATE_HZ                       ((TickType_t)1000)
 #define configMAX_PRIORITIES                     (5)
 #define configMINIMAL_STACK_SIZE                 ((unsigned short)128) /* words */

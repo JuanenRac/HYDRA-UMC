@@ -37,7 +37,13 @@ class Cm7BringupUnits(unittest.TestCase):
     def test_the_main_of_the_cm7_does_not_call_them(self) -> None:
         main = read(CM7 / "STM32H757XI_CM7_main.c")
         for _switch, unit, _row in UNITS:
-            self.assertNotIn(unit, main, unit)
+            if unit != "Cm7Bringup":
+                self.assertNotIn(unit, main, unit)
+        # the list of stages is called only inside its own switch (the include is an empty unit while the switch is off)
+        call = main.index("Cm7Bringup_Start")
+        self.assertGreater(call, main.rindex("#if HYDRA_CM7_BRINGUP", 0, call))
+        self.assertGreater(main.index("#endif", call), call)
+        self.assertEqual(main.count("Cm7Bringup_Start"), 1)
 
     def test_the_switches_are_documented_with_a_bench_row_that_exists(self) -> None:
         switches = read(ROOT / "docs/FIRMWARE_SWITCHES.md")
