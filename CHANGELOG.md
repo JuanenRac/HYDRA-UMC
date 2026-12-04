@@ -2,7 +2,11 @@
 
 All notable changes to the hardware and core firmware will be documented in this file.
 
-## [Unreleased]
+## [0.3.3] - H757 bring-up code behind switches, SPI boot master, stop announcement and README facts
+
+- **Not tried on hardware:** the images of this release are built and checked on a PC and in the build service only; none of them has been run on a board. A build that names no platform is built for the H757 board.
+
+- **The versions of the images that changed since 0.3.2 are raised for this release:** the controller application is 0.3.3, the bootloader of the controller board goes from 0.2.0 to 0.2.1, the CM4 application from 0.1.9 to 0.2.0 and the two Kinematic Brain bootloaders from 0.2.0 to 0.2.1. The CM7 application did not change and stays 0.1.8.
 
 - **The announcement of the silence of the brain travels on `0x002`, the identifier the tool heads listen on, and the safety-zones frame moves to `0x004` (both off as shipped).** Whatever sends the frame of the safety-zones service must use `0x004`. The tunnel of the controller board refuses `0x001` to `0x004`.
 
