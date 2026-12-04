@@ -2,13 +2,15 @@
 
 All notable changes to the hardware and core firmware will be documented in this file.
 
+## [Unreleased]
+
+- **The announcement of the silence of the brain travels on `0x002`, the identifier the tool heads listen on, and the safety-zones frame moves to `0x004` (both off as shipped).** Whatever sends the frame of the safety-zones service must use `0x004`. The tunnel of the controller board refuses `0x001` to `0x004`.
+
 ## [0.3.3] - H757 bring-up code behind switches, SPI boot master, stop announcement and README facts
 
 - **Not tried on hardware:** the images of this release are built and checked on a PC and in the build service only; none of them has been run on a board. A build that names no platform is built for the H757 board.
 
 - **The versions of the images that changed since 0.3.2 are raised for this release:** the controller application is 0.3.3, the bootloader of the controller board goes from 0.2.0 to 0.2.1, the CM4 application from 0.1.9 to 0.2.0 and the two Kinematic Brain bootloaders from 0.2.0 to 0.2.1. The CM7 application did not change and stays 0.1.8.
-
-- **The announcement of the silence of the brain travels on `0x002`, the identifier the tool heads listen on, and the safety-zones frame moves to `0x004` (both off as shipped).** Whatever sends the frame of the safety-zones service must use `0x004`. The tunnel of the controller board refuses `0x001` to `0x004`.
 
 - **The H757 board is the default platform of the firmware, and the CM7 calls its start-up (`src/mcu_stm32h757/Common/platform_profile.h`, `tools/gen_platform_header.py`, `src/mcu_stm32h757/CM7/STM32H757XI_CM7_main.c`, `FreeRTOSConfig.h`):** a build that names no platform is now built for the H757 (SPI master towards the Jetson, the CM7 owns the host link, FDCAN1 and I2C4, the 100 MHz stack-bus clock); the switch `HYDRA_DEFAULT_PLATFORM_H757` ships at `1`, and `-DHYDRA_DEFAULT_PLATFORM_H757=0` (or `-DHYDRA_PLATFORM_H745`) builds the explicit H745 profile of the earlier bench, which the comparison of the images (`.github/workflows/h745-invariance.yml`) now builds on both sides, so the images of that profile are still checked on every pull request. The host tests that name no platform keep the meaning they were written with (they build the explicit H745 profile) and the choice of the default has its own cases. The main of the CM7 calls `Cm7Bringup_Start` when `HYDRA_CM7_BRINGUP` is on (off as it ships: a required stage that fails leaves the chip in its safe state and the watchdog resets it), and with the start-up and the clock set-up on the tick of the scheduler follows the core clock of the clock tree instead of the 64 MHz of the reset (`configCPU_CLOCK_HZ`); the firmware build compiles the main with them on. This changes the images of the Kinematic Brain bootloaders and applications; nothing has run on a board.
 
