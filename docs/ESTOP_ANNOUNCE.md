@@ -10,7 +10,7 @@ The brain (`src/mcu_stm32h757/CM4/estop_announce.h`, called from `KinematicBrain
 
 ## Frame
 
-Standard identifier `0x003` (`ESTOP_ANNOUNCE_CAN_ID`), 8 data bytes, the description the URTC heads implement:
+Standard identifier `0x002` (`ESTOP_ANNOUNCE_CAN_ID`), 8 data bytes, the description the URTC heads implement:
 
 | Byte | Meaning |
 |---|---|
@@ -27,9 +27,9 @@ A head takes it only while it hears the heartbeat of the master (`0x001`), and o
 
 `ESTOP_ANNOUNCE_SILENCE_MS` (100: equal to the head's own value, so by default the announcement changes nothing; a smaller value such as 50 makes the heads stop sooner) and `ESTOP_ANNOUNCE_PERIOD_MS` (50; the build refuses a period that is more than half the silence). Both are proposals until bench row 40 measures them.
 
-## Conflict to decide before the switch is turned on
+## Identifiers
 
-The identifier is `0x003`, the first one free after the stop (`0x001`) and the safety-zones frame (`0x002`, `HYDRA_ZONES_CAN_FILTER`), so the two switches can be on in the same build. The relay tunnel refuses to send it (the brain is the only sender), and a build that moves `ESTOP_ANNOUNCE_CAN_ID` back onto `0x001` or `0x002` is refused at compile time (`KinematicBrainCan.c`). The heads that listen to the frame have to use the same identifier (`spec/can_protocol.json` of URTC-COMMON). While the announcement is off, this is only a note.
+The identifier is `0x002`, the one the heads listen on; the safety-zones frame (`HYDRA_ZONES_CAN_FILTER`) has its own, `0x004`, so the two switches can be on in the same build. The relay tunnel refuses to send it (the brain is the only sender), and a build that moves `ESTOP_ANNOUNCE_CAN_ID` back onto `0x001` or `0x004` is refused at compile time (`KinematicBrainCan.c`). The heads that listen to the frame have to use the same identifier (`spec/can_protocol.json` of URTC-COMMON). While the announcement is off, this is only a note.
 
 ## Pending
 

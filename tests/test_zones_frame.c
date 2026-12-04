@@ -3,7 +3,7 @@
  * Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
  * GPL-3.0-or-later - see LICENSE
  * =============================================================================
- * Host test of the filter of the brain for the frame of the safety-zones service on identifier 0x002 (src/mcu_stm32h757/CM4/zones_frame.h) against the vectors written from the Python
+ * Host test of the filter of the brain for the frame of the safety-zones service on identifier 0x004 (src/mcu_stm32h757/CM4/zones_frame.h) against the vectors written from the Python
  * reference (tests/zones_frame_vectors.h). Built twice: with HYDRA_ZONES_CAN_FILTER=1 the scenarios are replayed; with the default (0) every answer must be 0 and the filter must not
  * program anything. Evidence: simulator.
  *

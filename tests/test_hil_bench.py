@@ -224,7 +224,7 @@ class SafetyZonesFrame(unittest.TestCase):
         self.bus = VirtualCanBus()
         self.bridge = self.bus.attach(hil.ZonesBridge())
         self.node = self.bus.attach(EstopListener("axis node", None))
-        self.service = self.bus.attach(hil.SimNode("safety zones service", {0x7A0, 0x7A1, 0x001, 0x002}))
+        self.service = self.bus.attach(hil.SimNode("safety zones service", {0x7A0, 0x7A1, 0x001, 0x004}))
         self.node.node.state = estop_can.READY
 
     def test_the_native_stop_frame_on_the_stop_identifier_is_malformed_for_the_boards_and_stops_them(self):
@@ -238,8 +238,8 @@ class SafetyZonesFrame(unittest.TestCase):
     def test_the_native_heartbeat_identifier_is_not_in_the_filter_of_any_board(self):
         for slot in range(8):
             base = 0x600 + slot * can_ids.SLOT_WINDOW
-            self.assertNotEqual(0x002 & ~(can_ids.SLOT_WINDOW - 1), base)
-        self.assertNotEqual(0x002, estop_can.ESTOP_CAN_ID)
+            self.assertNotEqual(0x004 & ~(can_ids.SLOT_WINDOW - 1), base)
+        self.assertNotEqual(0x004, estop_can.ESTOP_CAN_ID)
 
     def test_through_the_bridge_a_stop_becomes_a_trip_of_reason_safety_zone_from_the_cm5(self):
         self.service.send(0x7A0, hil.zones_frame(hil.ZONES_KIND_STOP, 1, 0x1234, 1))

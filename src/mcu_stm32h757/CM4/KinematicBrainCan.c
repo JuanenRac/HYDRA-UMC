@@ -21,17 +21,17 @@
 #include "platform_profile.h" /* the bit timing of the stack bus comes from the platform profile, not from numbers here */
 #include "bootloader_common.h" /* shared CAN_ID_STACKA_BASE/STACKA_SLOT_WINDOW/OFS_* - see that header's own comment on why this application reuses it, not a copy */
 #include <string.h>
-#include "zones_frame.h" /* the filter for the frame of the safety-zones service on 0x002: off unless HYDRA_ZONES_CAN_FILTER=1 */
-#include "estop_announce.h" /* the silence of the brain announced to the tool heads on 0x003: off unless HYDRA_ESTOP_MASTER_ANNOUNCE=1 */
+#include "zones_frame.h" /* the filter for the frame of the safety-zones service on 0x004: off unless HYDRA_ZONES_CAN_FILTER=1 */
+#include "estop_announce.h" /* the silence of the brain announced to the tool heads on 0x002: off unless HYDRA_ESTOP_MASTER_ANNOUNCE=1 */
 
-/* The announcement has its own identifier (0x003), so it can be on with the safety-zones filter; only an override that puts it back on the stop or zones identifiers is refused. */
-#if (ESTOP_ANNOUNCE_CAN_ID == 0x001u) || (ESTOP_ANNOUNCE_CAN_ID == 0x002u)
-#error "ESTOP_ANNOUNCE_CAN_ID must not be the identifier of the stop (0x001) or of the safety-zones frame (0x002)"
+/* The announcement has its own identifier (0x002), so it can be on with the safety-zones filter; only an override that puts it back on the stop or zones identifiers is refused. */
+#if (ESTOP_ANNOUNCE_CAN_ID == 0x001u) || (ESTOP_ANNOUNCE_CAN_ID == 0x004u)
+#error "ESTOP_ANNOUNCE_CAN_ID must not be the identifier of the stop (0x001) or of the safety-zones frame (0x004)"
 #endif
 #include "node_health.h" /* the last health frame of each board (slot_base + 0x11): kept only with HYDRA_SPI_HEALTH=1 */
 
 static FDCAN_HandleTypeDef hfdcan1_app;
-static ZonesFilter_t zones_filter; /* decision of the owner: the brain has its own filter for 0x002 and turns a stop of the zones service into a TRIP with the reason safety-zone */
+static ZonesFilter_t zones_filter; /* decision of the owner: the brain has its own filter for 0x004 and turns a stop of the zones service into a TRIP with the reason safety-zone */
 #if HYDRA_SPI_HEALTH
 static NodeHealth_t node_health; /* written by ObserveFrame, read by KinematicBrainCan_ReadHealth: both run in the STACK A task */
 #endif

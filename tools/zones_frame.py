@@ -4,9 +4,9 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
-"""Reference of the filter of the brain for the frame of the safety-zones service on identifier 0x002 (the C twin is src/mcu_stm32h757/CM4/zones_frame.h).
+"""Reference of the filter of the brain for the frame of the safety-zones service on identifier 0x004 (the C twin is src/mcu_stm32h757/CM4/zones_frame.h).
 
-The safety-zones service puts its frames on its own identifier 0x002, never on 0x001 (whose layout is the one of docs/ESTOP_CAN.md). The brain has its OWN filter for it: it accepts the
+The safety-zones service puts its frames on its own identifier 0x004, never on 0x001 (whose layout is the one of docs/ESTOP_CAN.md). The brain has its OWN filter for it: it accepts the
 identifier, checks the frame, and asks for a TRIP with the reason `safety-zone` (0x04) when the frame is a stop request, when it is damaged (a damaged frame can only cause a stop, which is
 the safe outcome) or when the heartbeats that had started stop coming. The frame has 8 bytes: kind (1 stop, 2 heartbeat), version 1, sequence (16 bits little endian), subject (16 bits),
 the number of zones breached and a CRC-8 (polynomial 0x07) of the first seven. A heartbeat refreshes the clock only when its sequence is newer than the last one (a replayed heartbeat
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-ZONES_CAN_ID = 0x002
+ZONES_CAN_ID = 0x004
 KIND_STOP, KIND_HEARTBEAT = 0x01, 0x02
 VERSION = 1
 MAX_AGE_MS = 1000

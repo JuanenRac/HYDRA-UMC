@@ -2,6 +2,10 @@
 
 All notable changes to the hardware and core firmware will be documented in this file.
 
+## [Unreleased]
+
+- **The announcement of the silence of the brain travels on `0x002`, the identifier the tool heads listen on, and the safety-zones frame moves to `0x004` (both off as shipped).** Whatever sends the frame of the safety-zones service must use `0x004`. The tunnel of the controller board refuses `0x001` to `0x004`.
+
 ## [0.3.3] - H757 bring-up code behind switches, SPI boot master, stop announcement and README facts
 
 - **Not tried on hardware:** the images of this release are built and checked on a PC and in the build service only; none of them has been run on a board. A build that names no platform is built for the H757 board.

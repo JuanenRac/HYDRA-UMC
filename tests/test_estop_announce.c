@@ -38,7 +38,7 @@ static void head_heartbeat(Head_t *h, uint32_t now) { h->heard = 1; h->last_hear
 
 static void head_frame(Head_t *h, uint32_t id, const uint8_t *d, uint8_t dlc, uint32_t now)
 {
-    if (id != 0x003u || dlc != 8u || d[0] != 0x04u || d[1] != 0x00u) return;
+    if (id != 0x002u || dlc != 8u || d[0] != 0x04u || d[1] != 0x00u) return;
     if (d[6] != (uint8_t)(d[2] ^ 0xFFu) || d[7] != (uint8_t)(d[3] ^ 0xFFu)) return;
     const uint32_t ms = (uint32_t)(d[2] | ((uint32_t)d[3] << 8));
     const uint16_t seq = (uint16_t)(d[4] | ((uint16_t)d[5] << 8));
@@ -127,7 +127,7 @@ static void test_the_board_passes_on_only_what_a_head_takes(void)
     uint8_t f[8], g[8];
     EstopAnnounce_Encode(f, 50u, 1u);
     CHECK(EstopAnnounce_ShouldForward(ESTOP_ANNOUNCE_CAN_ID, f, 8) == 1, "a good frame on its identifier is passed on");
-    CHECK(EstopAnnounce_ShouldForward(0x001u, f, 8) == 0 && EstopAnnounce_ShouldForward(0x002u, f, 8) == 0 && EstopAnnounce_ShouldForward(0x004u, f, 8) == 0, "another identifier is not");
+    CHECK(EstopAnnounce_ShouldForward(0x001u, f, 8) == 0 && EstopAnnounce_ShouldForward(0x003u, f, 8) == 0 && EstopAnnounce_ShouldForward(0x004u, f, 8) == 0, "another identifier is not");
     memcpy(g, f, 8); g[6] ^= 1;
     CHECK(EstopAnnounce_ShouldForward(ESTOP_ANNOUNCE_CAN_ID, g, 8) == 0, "a damaged frame is not");
     CHECK(EstopAnnounce_ShouldForward(ESTOP_ANNOUNCE_CAN_ID, f, 6) == 0, "a short frame is not");

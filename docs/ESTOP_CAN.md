@@ -167,9 +167,9 @@ Nothing of this has run on a board; the debounce and the decision are checked on
 
 HYDRA-UMC is designed with functional safety in mind, but it is not certified to ISO 13849-1 or any other functional safety standard, and none of its stop or protection functions may be relied on as a certified safety function.
 
-## The frame of the safety-zones service on `0x002`
+## The frame of the safety-zones service on `0x004`
 
-The safety-zones service has its own identifier, `0x002`, never `0x001` (whose layout is the one above). The brain has its **own filter** for it (decision of the owner), behind the build switch `HYDRA_ZONES_CAN_FILTER`, which ships off: it programs the identifier on FDCAN1, checks the frame and asks for a TRIP with the reason `0x04` (safety zone). The frame has 8 bytes: kind (`1` stop, `2` heartbeat), version `1`, sequence (16 bits, little endian), subject (16 bits), the number of zones breached and a CRC-8 (polynomial `0x07`, start `0`) of the first seven bytes.
+The safety-zones service has its own identifier, `0x004`, never `0x001` (whose layout is the one above). The brain has its **own filter** for it (decision of the owner), behind the build switch `HYDRA_ZONES_CAN_FILTER`, which ships off: it programs the identifier on FDCAN1, checks the frame and asks for a TRIP with the reason `0x04` (safety zone). The frame has 8 bytes: kind (`1` stop, `2` heartbeat), version `1`, sequence (16 bits, little endian), subject (16 bits), the number of zones breached and a CRC-8 (polynomial `0x07`, start `0`) of the first seven bytes.
 
 * A stop request trips. **A damaged frame trips too** (wrong length, wrong version, wrong CRC): a damaged frame can only cause a stop, which is the safe outcome.
 * A heartbeat refreshes the clock only when its sequence is **newer** than the last one (modulo 65536), so a replayed heartbeat cannot keep a dead service alive. When the heartbeats had started and stop for more than 1000 ms the brain trips once; the next heartbeat arms the check again, whatever its sequence: a service that started again counts from the start. **Before the first heartbeat nothing trips**, so a machine without the service is not affected.
