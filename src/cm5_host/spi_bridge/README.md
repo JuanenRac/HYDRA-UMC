@@ -37,6 +37,7 @@ framing to this project's real SPI framing.
   (the board compares them against the installed image, so a missing value
   would only show up as a refused rollback after the whole transfer). A
   corrupt reply from the board ends a flash with a final `error` line.
+- **Who may flash.** `POST /flash` and the F-RAM routes need a token: `--token-file` (or `HYDRA_UMC_SPI_BRIDGE_TOKEN` / `HYDRA_UMC_SPI_BRIDGE_TOKEN_FILE`, at least 16 characters; HYDRA-UMC-SERVER sends the same one). With a token every request needs `Authorization: Bearer <token>`. Without one the reads are answered, the writes get `403` and the service refuses to listen on anything but `127.0.0.1`. `--allow-writes-without-token` is for a bench.
 - `spi_bridge/relay_tunnel.py` — reaches Tier 2 (the URTC Tool Head,
   through its own Robot Controller Board's RELAY_SEND/RELAY_RECV tunnel,
   `architecture.md` section 5) with a real, explicit 5-byte fragmentation

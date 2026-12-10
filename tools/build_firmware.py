@@ -335,7 +335,7 @@ def host_cases(root: str) -> list[Case]:
             ok="zones_frame host logic tests passed (switch on and off)",
             compiles=(
                 Compile("host_tests_zones_frame", "test_zones_frame", ("tests", CM4), ("-DHYDRA_ZONES_CAN_FILTER=1",)),
-                Compile("host_tests_zones_frame", "test_zones_frame", ("tests", CM4)),
+                Compile("host_tests_zones_frame", "test_zones_frame", ("tests", CM4), ("-DHYDRA_ZONES_CAN_FILTER=0",)),
             ),
         )
     )

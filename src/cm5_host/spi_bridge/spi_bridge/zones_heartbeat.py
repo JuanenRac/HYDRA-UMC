@@ -40,10 +40,13 @@ def parse_utc(text: object) -> datetime | None:
     return moment if moment.tzinfo is not None else None
 
 
-def state_is_healthy(document: Any, now: datetime, max_age_seconds: float, future_seconds: float = 2.0) -> bool:
-    """True only for a verdict that says READY, carries a time, and is neither older than ``max_age_seconds`` nor more than ``future_seconds`` ahead of
-    the clock of this machine (a verdict from the future is a clock that is wrong, not a fresh one)."""
+def state_is_healthy(document: Any, now: datetime, max_age_seconds: float, future_seconds: float = 0.5, caller_observation: bool = False) -> bool:
+    """True only for a verdict that says READY, carries a time, is neither older than ``max_age_seconds`` nor more than ``future_seconds`` ahead of
+    the clock of this machine (a verdict from the future is a clock that is wrong, not a fresh one), and rests on what the observer reported
+    (``observationSource`` is ``observer``; ``caller_observation`` also takes a verdict about whatever the caller of the service sent)."""
     if not isinstance(document, dict):
+        return False
+    if not caller_observation and document.get("observationSource") != "observer":
         return False
     state = document.get("sdkSafetyState")
     if not isinstance(state, dict) or state.get("state") != "READY":
@@ -93,12 +96,14 @@ class ZonesHeartbeat:
         period_seconds: float = 0.1,
         max_age_seconds: float = 1.0,
         clock: Callable[[], datetime] | None = None,
+        caller_observation: bool = False,
     ):
         if period_seconds <= 0 or max_age_seconds <= 0:
             raise ValueError("the period and the maximum age must be above zero")
         self._transport = transport
         self._lock = bus_lock
         self._fetch = fetch
+        self.caller_observation = caller_observation
         self.period_seconds = period_seconds
         self.max_age_seconds = max_age_seconds
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -106,7 +111,7 @@ class ZonesHeartbeat:
 
     def poll_once(self) -> bool:
         """One pass: True when a heartbeat was sent. A busy link (another operation holds the lock) skips the pass instead of waiting."""
-        if not state_is_healthy(self._fetch(), self._clock(), self.max_age_seconds):
+        if not state_is_healthy(self._fetch(), self._clock(), self.max_age_seconds, caller_observation=self.caller_observation):
             self.stats.withheld += 1
             return False
         if not self._lock.acquire(blocking=False):

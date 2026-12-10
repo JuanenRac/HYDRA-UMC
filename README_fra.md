@@ -30,6 +30,8 @@ GPL-3.0-or-later - see LICENSE
 
 > HYDRA-UMC est conçu dans une optique de sécurité fonctionnelle, mais il n'est pas certifié selon l'ISO 13849-1 ni selon aucune autre norme de sécurité fonctionnelle, et aucune de ses fonctions d'arrêt ou de protection ne doit être considérée comme une fonction de sécurité certifiée.
 
+> **Relevé de banc :** le mainteneur a essayé ce projet sur son banc avec du matériel réel ; les détails du montage ne sont pas publiés. Ce n'est ni une validation de la carte propre à cette conception, qui n'a pas encore été assemblée, ni une certification.
+
 ---
 
 ## 📋 En un coup d'œil

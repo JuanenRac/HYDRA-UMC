@@ -30,6 +30,8 @@ GPL-3.0-or-later - see LICENSE
 
 > O HYDRA-UMC é concebido a pensar na segurança funcional, mas não está certificado segundo a ISO 13849-1 nem segundo qualquer outra norma de segurança funcional, e nenhuma das suas funções de paragem ou de proteção pode ser tomada como uma função de segurança certificada.
 
+> **Registo de bancada:** o responsável experimentou este projeto na sua bancada com hardware real; os pormenores da montagem não são publicados. Não é uma validação da placa própria deste desenho, que ainda não foi montada, nem uma certificação.
+
 ---
 
 ## 📋 Num relance

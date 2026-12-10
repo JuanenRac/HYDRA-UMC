@@ -10,6 +10,7 @@ HTTP-server test pattern used throughout this ecosystem this session."""
 
 import json
 import socket
+import http.client
 import threading
 import unittest
 from urllib.request import Request, urlopen
@@ -28,7 +29,7 @@ SIG_Q = "&signature=" + "ab" * 64 + "&rollback_counter=1&key_id=" + "cd" * 8
 class HttpServiceTests(unittest.TestCase):
     def setUp(self):
         self.transport = FakeBootloaderTransport(hardware_id=0x48374334)
-        self.server = serve(self.transport, hmac_key=b"\x00" * 32, port=0)
+        self.server = serve(self.transport, hmac_key=b"\x00" * 32, port=0, writes_without_token=True)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base_url = f"http://127.0.0.1:{self.server.server_port}"
@@ -126,7 +127,7 @@ class HttpServiceGuardTests(unittest.TestCase):
     """One SPI link, one operation at a time; bad targets and garbage frames are answered, not crashed on."""
 
     def _serve(self, transport):
-        server = serve(transport, hmac_key=b"\x00" * 32, port=0)
+        server = serve(transport, hmac_key=b"\x00" * 32, port=0, writes_without_token=True)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
 
@@ -270,7 +271,7 @@ class HttpServiceRelayTests(unittest.TestCase):
 
     def setUp(self):
         self.transport = FakeRelayingTier1Transport(hardware_id=0x0303CC01)
-        self.server = serve(self.transport, hmac_key=b"\x00" * 32, port=0)
+        self.server = serve(self.transport, hmac_key=b"\x00" * 32, port=0, writes_without_token=True)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base_url = f"http://127.0.0.1:{self.server.server_port}"
@@ -305,7 +306,7 @@ class NodeHealthRouteTests(unittest.TestCase):
     def start(self, node_health, firmware_health=True):
         app, _brain, transport = make(health=firmware_health)
         app.publish_health(2, bytes((0x48, 7, 0x11, 1, 2, 0, 3, 0xFB)), 25)
-        server = serve(transport, hmac_key=b"\x00" * 32, port=0, node_health=node_health)
+        server = serve(transport, hmac_key=b"\x00" * 32, port=0, writes_without_token=True, node_health=node_health)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(lambda: (server.shutdown(), thread.join(), server.server_close()))
@@ -348,6 +349,41 @@ class NodeHealthRouteTests(unittest.TestCase):
         for query in ("slot=8", "slot=-1", "slot=x", "", "slot="):
             self.assertEqual(self.get(f"{base}/node-health?{query}")[0], 400, query)
         self.assertEqual(transport.sent, [])
+
+
+class ServiceTokenTests(unittest.TestCase):
+    """Who may flash and erase."""
+
+    def _status(self, method, path, headers=None, **options):
+        server = serve(FakeBootloaderTransport(), hmac_key=b"\x00" * 32, port=0, **options)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+            connection.request(method, path, headers=headers or {})
+            status = connection.getresponse().status
+            connection.close()
+            return status
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_without_a_token_the_reads_work_and_nothing_is_written(self):
+        self.assertEqual(self._status("GET", "/version"), 200)
+        self.assertEqual(self._status("POST", "/flash?version_major=1&version_minor=0"), 403)
+        self.assertEqual(self._status("POST", "/fram/erase?confirm=ERASE", fram_erase=True), 403)
+
+    def test_with_a_token_every_request_needs_it(self):
+        token = "a-token-of-twenty-chars"
+        self.assertEqual(self._status("GET", "/version", token=token), 401)
+        self.assertEqual(self._status("POST", "/flash", {"Authorization": "Bearer wrong"}, token=token), 401)
+        self.assertEqual(self._status("GET", "/version", {"Authorization": f"Bearer {token}"}, token=token), 200)
+        # the token opens the writes: this one is refused for what it lacks, not for who sends it
+        self.assertEqual(self._status("POST", "/flash", {"Authorization": f"Bearer {token}"}, token=token), 400)
+
+    def test_it_does_not_listen_on_the_network_without_a_token(self):
+        with self.assertRaises(ValueError):
+            serve(FakeBootloaderTransport(), hmac_key=b"\x00" * 32, host="0.0.0.0", port=0)
 
 
 if __name__ == "__main__":

@@ -208,7 +208,7 @@ class Silent:
 
 class HttpRoutes(unittest.TestCase):
     def start(self, board, **options):
-        server = serve(board, hmac_key=b"\x00" * 32, port=0, **options)
+        server = serve(board, hmac_key=b"\x00" * 32, port=0, writes_without_token=True, **options)
         threading.Thread(target=server.serve_forever, daemon=True).start()
 
         def stop():
@@ -355,7 +355,7 @@ class EstopRoute(unittest.TestCase):
 
         lock = threading.Lock()
         lock.acquire()
-        server = service.serve(Telemetered(), hmac_key=b"\x00" * 32, port=0, bus_lock=lock)
+        server = service.serve(Telemetered(), hmac_key=b"\x00" * 32, port=0, writes_without_token=True, bus_lock=lock)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(lambda: (server.shutdown(), server.server_close()))
         with self.assertRaises(HTTPError) as caught:

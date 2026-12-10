@@ -48,8 +48,10 @@
 #define HYDRA_SPI_SLOT_SCAN_WINDOW_MS 100u /* docs/bus_contract.json, slot_scan.timing_ms.scan_window: a proposal until the bench row 15 confirms it */
 #endif
 
+/* On by default in every build whose SPI link may act on the stack (HYDRA_SPI_STOP_COMMAND): without that switch a heartbeat is not even counted, so the
+ * watch would hold the stack for ever. */
 #ifndef HYDRA_SPI_ZONES_HEARTBEAT
-#define HYDRA_SPI_ZONES_HEARTBEAT 0
+#define HYDRA_SPI_ZONES_HEARTBEAT HYDRA_SPI_STOP_COMMAND
 #endif
 #ifndef HYDRA_SPI_ZONES_MAX_AGE_MS
 #define HYDRA_SPI_ZONES_MAX_AGE_MS 1000u /* the oldest heartbeat that still counts; the safety-zones service sends one every 100 ms */

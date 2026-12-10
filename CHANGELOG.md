@@ -4,6 +4,14 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- **The README says what the project manifest says about testing:** the bench record of the maintainer is in the README, next to the statement that the custom board has not been populated.
+
+- **The brain watches the safety zones out of the box (behaviour change):** `HYDRA_ZONES_CAN_FILTER` is `1` by default, and `HYDRA_SPI_ZONES_HEARTBEAT` is on in every build whose SPI link may stop and release the stack. **A brain with no safety-zones service sending its heartbeat stays stopped and cannot be released:** a cell without that service has to be built with `-DHYDRA_ZONES_REQUIRED=0`. In a build with both, both heartbeats are needed. Host tests only; no ARM build of this change and nothing ran on a board.
+
+- **The zones heartbeat to the brain only believes a verdict of the observer, and less of the future (behaviour change):** the bridge now asks for `observationSource: "observer"` in `GET /state` of the safety zones service (`--zones-allow-caller-observation` restores the old behaviour) and refuses a verdict dated more than 0.5 s ahead of its clock (it was 2 s).
+
+- **The SPI bridge asks for a token before it flashes a board or erases the F-RAM (behaviour change):** any program of the computer could do both. Give the bridge `--token-file` and the server the same `HYDRA_UMC_SPI_BRIDGE_TOKEN`; without a token only the reads are answered and the bridge does not listen outside `127.0.0.1`. `--allow-writes-without-token` is for a bench. Tests added.
+
 - **A build that watches the safety-zones heartbeat now requires it (`HYDRA_ZONES_REQUIRED`, `1` by default).** With `HYDRA_SPI_ZONES_HEARTBEAT=1` or `HYDRA_ZONES_CAN_FILTER=1` the brain stays stopped from the start until a heartbeat has come, refuses a release while the last one is not fresh, and stays stopped after a loss until it is back. Before, a safety-zones service that never started was never watched, and after one trip the machine could be released with the service still down. `HYDRA_ZONES_REQUIRED=0` restores the old behaviour. The two watches themselves still ship off. Host tests only; nothing has run on a board.
 - **The announcement of the silence of the brain travels on `0x002`, the identifier the tool heads listen on, and the safety-zones frame moves to `0x004` (both off as shipped).** Whatever sends the frame of the safety-zones service must use `0x004`. The tunnel of the controller board refuses `0x001` to `0x004`.
 

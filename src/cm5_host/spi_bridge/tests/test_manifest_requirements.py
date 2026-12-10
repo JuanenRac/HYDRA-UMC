@@ -133,7 +133,7 @@ class FlashRefusalTests(unittest.TestCase):
 class HttpManifestRequirementsTests(unittest.TestCase):
     def setUp(self):
         self.transport = FakeBootloaderTransport(hardware_id=H7C4, bootloader_version=(0, 1, 9))
-        self.server = serve(self.transport, hmac_key=b"\x00" * 32, port=0)
+        self.server = serve(self.transport, hmac_key=b"\x00" * 32, port=0, writes_without_token=True)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.url = f"http://127.0.0.1:{self.server.server_port}/flash?tier=2&slot=0&hardware_id={H7C4}&version_major=0&version_minor=3&signature={'ab' * 64}&rollback_counter=1&key_id={'cd' * 8}"

@@ -100,7 +100,7 @@ class QueryTests(unittest.TestCase):
 
 class HttpRouteTests(unittest.TestCase):
     def test_get_counters_answers_the_counters_of_a_board(self):
-        server = serve(CountersTransport({2: (5, 9)}), b"\x00" * 32, port=0)
+        server = serve(CountersTransport({2: (5, 9)}), b"\x00" * 32, port=0, writes_without_token=True)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:

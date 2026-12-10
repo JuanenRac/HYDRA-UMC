@@ -6,7 +6,7 @@
  * zones_frame.h - the filter of the brain for the frame of the safety-zones service on identifier 0x004 (HAL-free, host-testable). The twin of tools/zones_frame.py (read its header):
  * the brain has its OWN filter for the identifier, checks the frame and asks for a TRIP with the reason safety-zone (ESTOP_REASON_SAFETY_ZONE) when the frame is a stop request, is damaged
  * (a damaged frame can only cause a stop) or when the heartbeats that had started stop coming. A heartbeat refreshes the clock only when its sequence is newer, and the watch is armed
- * again by the next one after a loss. With HYDRA_ZONES_REQUIRED (on by default) ZonesFilter_Holds also keeps the stack stopped while no fresh heartbeat is there, from the start. The switch HYDRA_ZONES_CAN_FILTER ships off: with it off every function answers 0 and the brain does not even
+ * again by the next one after a loss. With HYDRA_ZONES_REQUIRED (on by default) ZonesFilter_Holds also keeps the stack stopped while no fresh heartbeat is there, from the start. The switch HYDRA_ZONES_CAN_FILTER ships on: with it off every function answers 0 and the brain does not even
  * program the filter. tests/test_zones_frame.c runs it against the vectors that tools/gen_zones_vectors.py writes from the Python reference. Nothing here has run on a board.
  * ============================================================================= */
 #ifndef ZONES_FRAME_H
@@ -14,8 +14,10 @@
 
 #include <stdint.h>
 
+/* On by default: the stack is watched out of the box. With HYDRA_ZONES_REQUIRED (also on) a brain with no safety-zones service on the bus is never
+ * released: a cell without that service is built with -DHYDRA_ZONES_REQUIRED=0 (or -DHYDRA_ZONES_CAN_FILTER=0). */
 #ifndef HYDRA_ZONES_CAN_FILTER
-#define HYDRA_ZONES_CAN_FILTER 0 /* the switch: off by default */
+#define HYDRA_ZONES_CAN_FILTER 1
 #endif
 #ifndef ZONES_MAX_AGE_MS
 #define ZONES_MAX_AGE_MS 1000u /* the oldest heartbeat that still counts; the service sends one every 100 ms */

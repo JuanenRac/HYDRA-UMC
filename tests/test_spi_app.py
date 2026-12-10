@@ -163,7 +163,7 @@ class TwinFollowsTheContract(unittest.TestCase):
     def test_the_watchdog_runs_in_the_driver_only_behind_its_own_switch(self):
         driver = text(CM4 / "SpiApp.c")
         self.assertIn("#if HYDRA_SPI_ZONES_HEARTBEAT", driver)
-        self.assertRegex(text(CM4 / "spi_app.h"), r"#ifndef HYDRA_SPI_ZONES_HEARTBEAT\s*\n#define HYDRA_SPI_ZONES_HEARTBEAT\s+0")
+        self.assertRegex(text(CM4 / "spi_app.h"), r"#ifndef HYDRA_SPI_ZONES_HEARTBEAT\s*\n#define HYDRA_SPI_ZONES_HEARTBEAT\s+HYDRA_SPI_STOP_COMMAND")
 
     def test_the_health_of_a_board_goes_over_the_link_and_comes_back_as_the_frame_it_sent(self):
         app = spi_app.SpiApp(spi_system.Config(True, False, True))

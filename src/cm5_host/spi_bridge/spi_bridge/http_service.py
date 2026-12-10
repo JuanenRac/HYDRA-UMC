@@ -42,10 +42,9 @@ Expansion Board) needs one further real tunnel hop (URTC's own I2C bridge,
 CAN IDs 0x210-0x221, docs/EXPANSION.TXT in the sibling URTC repo) - not
 implemented here yet; `relay=1` only reaches Tier 2 today.
 
-No TLS, no auth beyond loopback-only binding by default - same trust level
-as the rest of this ecosystem's backend on its own LAN (see
-HYDRA-UMC-SERVER's own docs/REMOTE_API.md for that established posture).
-This service does not itself decide whether a flash is allowed - callers
+No TLS. With a token (`serve(token=...)`, `--token-file`) every request needs `Authorization: Bearer <token>`. Without one the reads are
+answered and every `POST` is refused (403), because any program of this machine could otherwise flash a board or erase the F-RAM;
+`writes_without_token` (`--allow-writes-without-token`) lifts that for a bench. This service does not itself decide whether a flash is allowed - callers
 (the SERVER relay) are expected to have already gated the request the same
 way every other bridge in this ecosystem gates a real command, before it
 ever reaches this process.
@@ -53,6 +52,8 @@ ever reaches this process.
 
 from __future__ import annotations
 
+import hmac
+import ipaddress
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -88,6 +89,8 @@ def make_handler(
     downgrade_signer: DowngradeSigner | None = None,
     fram_erase: bool = False,
     node_health: bool = False,
+    token: str | None = None,
+    writes_without_token: bool = False,
 ) -> type[BaseHTTPRequestHandler]:
     """Builds a request handler bound to one already-open transport - kept
     as a factory (not a module-level handler) so tests can inject a fake
@@ -102,7 +105,22 @@ def make_handler(
     lock = bus_lock
 
     class SpiBridgeHandler(BaseHTTPRequestHandler):
+        def _authorized(self) -> bool:
+            """False after answering the refusal."""
+            if token:
+                given = self.headers.get("Authorization", "")
+                if hmac.compare_digest(given.encode("utf-8", "replace"), f"Bearer {token}".encode("utf-8")):
+                    return True
+                self._send_json(401, {"error": "this service asks for its token (Authorization: Bearer)"})
+                return False
+            if self.command == "GET" or writes_without_token:
+                return True
+            self._send_json(403, {"error": "flashing and erasing need a token: start the service with --token-file (or --allow-writes-without-token on a bench)"})
+            return False
+
         def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler requires this name
+            if not self._authorized():
+                return
             parsed = urlparse(self.path)
             if parsed.path == "/estop":
                 self._estop()
@@ -205,6 +223,8 @@ def make_handler(
             self._send_json(200, {"online": True, "latched": telemetry.estop_latched, "link_ok": telemetry.link_ok, "stop_enabled": telemetry.stop_enabled, "source": "brain-telemetry"})
 
         def do_POST(self):  # noqa: N802 - BaseHTTPRequestHandler requires this name
+            if not self._authorized():
+                return
             parsed = urlparse(self.path)
             if parsed.path in ("/fram/erase", "/fram/selftest"):
                 self._fram(parsed)
@@ -366,6 +386,15 @@ def make_handler(
     return SpiBridgeHandler
 
 
+def _is_loopback(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def serve(
     transport: SpiOtaTransport,
     hmac_key: bytes,
@@ -377,11 +406,18 @@ def serve(
     downgrade_signer: DowngradeSigner | None = None,
     fram_erase: bool = False,
     node_health: bool = False,
+    token: str | None = None,
+    writes_without_token: bool = False,
 ) -> ThreadingHTTPServer:
     """Starts the real local HTTP service. Caller owns the returned server's
     lifecycle (serve_forever()/shutdown()). Pass the same `bus_lock` to
     anything else that talks to the link (the counter publisher). The signers are for a deployment that keeps the
     private seed behind some other process; without them every HYDRA-UMC update must arrive already signed."""
 
-    handler = make_handler(transport, hmac_key, bus_lock, image_signer=image_signer, downgrade_signer=downgrade_signer, fram_erase=fram_erase, node_health=node_health)
+    if not token and not _is_loopback(host):
+        raise ValueError(f"refusing to listen on {host} without a token: anyone on the network could flash the boards (give --token-file, or listen on 127.0.0.1)")
+    handler = make_handler(
+        transport, hmac_key, bus_lock, image_signer=image_signer, downgrade_signer=downgrade_signer, fram_erase=fram_erase, node_health=node_health,
+        token=token, writes_without_token=writes_without_token,
+    )
     return ThreadingHTTPServer((host, port), handler)

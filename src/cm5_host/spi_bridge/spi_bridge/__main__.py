@@ -30,6 +30,8 @@ from .zones_heartbeat import ZonesHeartbeat, fetch_state
 
 COLLECTOR_TOKEN_ENV = "HYDRA_UMC_SPI_BRIDGE_COLLECTOR_TOKEN"
 ZONES_TOKEN_ENV = "HYDRA_UMC_SPI_BRIDGE_ZONES_TOKEN"
+SERVICE_TOKEN_ENV = "HYDRA_UMC_SPI_BRIDGE_TOKEN"
+MIN_SERVICE_TOKEN = 16
 
 
 def read_hmac_key(path: str) -> bytes:
@@ -50,6 +52,19 @@ def read_token(path: str | None, environ: dict[str, str]) -> str | None:
     else:
         token = environ.get(COLLECTOR_TOKEN_ENV, "").strip()
     return token or None
+
+
+def read_service_token(path: str | None, environ: dict[str, str]) -> str | None:
+    """The token callers of this service must send: from --token-file, else from the file or the value the environment names; None when none is set."""
+    path = path or environ.get(SERVICE_TOKEN_ENV + "_FILE", "").strip() or None
+    token = Path(path).read_text(encoding="utf-8-sig").strip() if path else environ.get(SERVICE_TOKEN_ENV, "").strip()
+    if not token:
+        if path:
+            raise ValueError("the token file is empty")
+        return None
+    if len(token) < MIN_SERVICE_TOKEN:
+        raise ValueError(f"the token of the service must have at least {MIN_SERVICE_TOKEN} characters")
+    return token
 
 
 def build_publisher(args: argparse.Namespace, transport, bus_lock: threading.Lock, environ: dict[str, str]) -> CounterPublisher | None:
@@ -88,6 +103,7 @@ def build_zones_heartbeat(args: argparse.Namespace, transport, bus_lock: threadi
         lambda: fetch_state(url, token, timeout_seconds=max(args.zones_period, 0.5)),
         period_seconds=args.zones_period,
         max_age_seconds=args.zones_max_age,
+        caller_observation=args.zones_allow_caller_observation,
     )
 
 
@@ -101,6 +117,8 @@ def make_parser() -> argparse.ArgumentParser:
     run.add_argument("--spi-speed-hz", type=int, default=10_000_000)
     run.add_argument("--hmac-key-file", required=True)
     run.add_argument("--host", default="127.0.0.1")
+    run.add_argument("--token-file", help="file with the token every caller must send (or HYDRA_UMC_SPI_BRIDGE_TOKEN / _FILE); without one nothing can be flashed or erased, and only 127.0.0.1 can be listened on")
+    run.add_argument("--allow-writes-without-token", action="store_true", help="bench only: let any program of this machine flash and erase without a token")
     run.add_argument("--port", type=int, default=8765)
     run.add_argument("--enable-fram-erase", action="store_true", help="offer the F-RAM erase and self-test of the controller boards (off by default; the board has its own switch and no chip driver yet)")
     run.add_argument("--enable-node-health", action="store_true", help="offer GET /node-health?slot=N, the last health frame the brain heard from a board (off by default; the firmware needs HYDRA_SPI_HEALTH=1)")
@@ -112,6 +130,7 @@ def make_parser() -> argparse.ArgumentParser:
     run.add_argument("--zones-token-file")
     run.add_argument("--zones-period", type=float, default=0.1, help="seconds between two heartbeats (the brain tolerates HYDRA_SPI_ZONES_MAX_AGE_MS)")
     run.add_argument("--zones-max-age", type=float, default=1.0, help="the oldest verdict of the service that still counts as healthy, in seconds")
+    run.add_argument("--zones-allow-caller-observation", action="store_true", help="also count a verdict that rests on what a caller of the zones service sent, not on its observer (off by default)")
     return parser
 
 
@@ -123,10 +142,19 @@ def main(argv: list[str] | None = None) -> int:
         bus_lock = threading.Lock()
         publisher = build_publisher(args, transport, bus_lock, dict(os.environ))
         heartbeat = build_zones_heartbeat(args, transport, bus_lock, dict(os.environ))
+        token = read_service_token(args.token_file, dict(os.environ))
+        server = serve(
+            transport, key, host=args.host, port=args.port, bus_lock=bus_lock, fram_erase=args.enable_fram_erase, node_health=args.enable_node_health,
+            token=token, writes_without_token=args.allow_writes_without_token,
+        )
     except (ValueError, OSError, RuntimeError) as error:
         print(f"[spi-bridge] {error}", file=sys.stderr)
         return 2
-    server = serve(transport, key, host=args.host, port=args.port, bus_lock=bus_lock, fram_erase=args.enable_fram_erase, node_health=args.enable_node_health)
+    if token is None:
+        if args.allow_writes_without_token:
+            print("[spi-bridge] WARNING: no token: any program of this machine can flash the boards and erase the F-RAM")
+        else:
+            print("[spi-bridge] no token: reads only; flashing and erasing answer 403 until --token-file is given")
     stop = None
     if publisher is not None:
         _, stop = publisher.start()

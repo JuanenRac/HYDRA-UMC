@@ -11,7 +11,7 @@ identifier, checks the frame, and asks for a TRIP with the reason `safety-zone` 
 the safe outcome) or when the heartbeats that had started stop coming. The frame has 8 bytes: kind (1 stop, 2 heartbeat), version 1, sequence (16 bits little endian), subject (16 bits),
 the number of zones breached and a CRC-8 (polynomial 0x07) of the first seven. A heartbeat refreshes the clock only when its sequence is newer than the last one (a replayed heartbeat
 cannot keep a dead service alive), and the watch is armed again by the next heartbeat after a loss. When the service is required (the default of the firmware, HYDRA_ZONES_REQUIRED)
-the stack is also held stopped while no fresh heartbeat is there, from the start (`holds`). The switch HYDRA_ZONES_CAN_FILTER ships off. Evidence: simulator (host tests of the reference and of the C twin against the same vectors); nothing here ran on a board."""
+the stack is also held stopped while no fresh heartbeat is there, from the start (`holds`). The switch HYDRA_ZONES_CAN_FILTER ships on. Evidence: simulator (host tests of the reference and of the C twin against the same vectors); nothing here ran on a board."""
 from __future__ import annotations
 
 from dataclasses import dataclass

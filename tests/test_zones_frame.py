@@ -96,9 +96,10 @@ class FilterTests(unittest.TestCase):
 
 
 class SourceTests(unittest.TestCase):
-    def test_the_switch_ships_off_and_the_filter_is_programmed_only_when_it_is_on(self):
+    def test_the_switch_ships_on_and_the_filter_is_programmed_only_when_it_is_on(self):
         header = (CM4 / "zones_frame.h").read_text(encoding="utf-8")
-        self.assertRegex(header, r"#define HYDRA_ZONES_CAN_FILTER 0")
+        self.assertRegex(header, r"#define HYDRA_ZONES_CAN_FILTER 1")
+        self.assertRegex(header, r"#define HYDRA_ZONES_REQUIRED 1")
         brain = (CM4 / "KinematicBrainCan.c").read_text(encoding="utf-8")
         block = re.search(r"#if HYDRA_ZONES_CAN_FILTER\s+sf\.FilterIndex = 2;(.*?)#endif", brain, re.S)
         self.assertIsNotNone(block)

@@ -369,7 +369,7 @@ class BusyAndFailedTests(unittest.TestCase):
     def setUp(self):
         self.transport = FakeBootloaderTransport(hardware_id=0x48374334)
         self.lock = threading.Lock()
-        self.server = serve(self.transport, hmac_key=b"\x00" * 32, port=0, bus_lock=self.lock, fram_erase=True, node_health=True)
+        self.server = serve(self.transport, hmac_key=b"\x00" * 32, port=0, writes_without_token=True, bus_lock=self.lock, fram_erase=True, node_health=True)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base_url = f"http://127.0.0.1:{self.server.server_port}"

@@ -18,7 +18,7 @@ NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 def verdict(state="READY", age=0.2, stamp=None):
     moment = NOW - timedelta(seconds=age)
-    return {"sdkSafetyState": {"schema_version": "1.0", "state": state, "source": "x", "timestamp_utc": stamp or moment.isoformat().replace("+00:00", "Z")}, "reason": None}
+    return {"sdkSafetyState": {"schema_version": "1.0", "state": state, "source": "x", "timestamp_utc": stamp or moment.isoformat().replace("+00:00", "Z")}, "reason": None, "observationSource": "observer"}
 
 
 class RecordingTransport:
@@ -52,8 +52,14 @@ class HealthyOrNot(unittest.TestCase):
         self.assertFalse(zh.state_is_healthy(verdict(age=1.001), NOW, 1.0))
 
     def test_a_verdict_from_the_future_is_a_wrong_clock_not_a_fresh_one(self):
-        self.assertTrue(zh.state_is_healthy(verdict(age=-1.5), NOW, 1.0))
-        self.assertFalse(zh.state_is_healthy(verdict(age=-2.5), NOW, 1.0))
+        self.assertTrue(zh.state_is_healthy(verdict(age=-0.4), NOW, 1.0))
+        self.assertFalse(zh.state_is_healthy(verdict(age=-0.6), NOW, 1.0))
+
+    def test_a_verdict_that_rests_on_the_word_of_the_caller_is_not_a_healthy_chain(self):
+        for source in ("caller", None):
+            document = {**verdict(), "observationSource": source}
+            self.assertFalse(zh.state_is_healthy(document, NOW, 1.0), repr(source))
+            self.assertTrue(zh.state_is_healthy(document, NOW, 1.0, caller_observation=True), repr(source))
 
     def test_what_is_not_a_verdict_is_not_healthy(self):
         for document in (None, [], "READY", 3, {}, {"sdkSafetyState": None}, {"sdkSafetyState": []}, {"sdkSafetyState": {"state": "READY"}}):

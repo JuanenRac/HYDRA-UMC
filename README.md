@@ -30,6 +30,8 @@ GPL-3.0-or-later - see LICENSE
 
 > HYDRA-UMC is designed with functional safety in mind, but it is not certified to ISO 13849-1 or any other functional safety standard, and none of its stop or protection functions may be relied on as a certified safety function.
 
+> **Bench record:** the maintainer has tried this project on his bench with real hardware; the details of the setup are not published. It is not a validation of the custom board of this design, which has not been populated yet, and not a certification.
+
 ---
 
 ## 📋 At a glance
