@@ -2,7 +2,7 @@
 
 All notable changes to the hardware and core firmware will be documented in this file.
 
-## [Unreleased]
+## [0.3.4] - The spi_bridge unit, zones watched out of the box and a token for the bridge
 
 - **The spi_bridge has a systemd unit** (`src/cm5_host/spi_bridge/systemd/hydra-umc-spi-bridge.service`): it reads the token and the wiring from `/etc/hydra-umc/spi-bridge.env`, takes the key file as a systemd credential, listens on loopback and sends the heartbeat of the safety zones. HYDRA-UMC-OS installs it with `install_spi_bridge.sh`. Not run on a CM5.
 - **The README says what the project manifest says about testing:** the bench record of the maintainer is in the README, next to the statement that the custom board has not been populated.
