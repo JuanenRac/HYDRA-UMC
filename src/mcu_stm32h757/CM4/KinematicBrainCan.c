@@ -176,7 +176,8 @@ static uint8_t SendClassicFrame(uint32_t can_id, const uint8_t *data, uint8_t dl
 static void EstopSendDue(void)
 {
     uint8_t frame[8];
-    if (ZonesFilter_Tick(&zones_filter, HAL_GetTick())) { /* the heartbeats of the zones service had started and stopped */
+    const uint8_t zones_lost = ZonesFilter_Tick(&zones_filter, HAL_GetTick()); /* the heartbeats of the zones service had started and stopped */
+    if (zones_lost || ZonesFilter_Holds(&zones_filter, HAL_GetTick())) { /* or are required and not there: tripping again also cancels a release in progress */
         EstopBrain_Trip(&estop_brain, HAL_GetTick(), ESTOP_REASON_SAFETY_ZONE);
     }
     for (int sent = 0; sent < 4; sent++) {
@@ -259,6 +260,7 @@ void KinematicBrainCan_EstopTrip(uint8_t reason)
 
 uint8_t KinematicBrainCan_EstopRequestRelease(uint8_t expected_slots_mask)
 {
+    if (ZonesFilter_Holds(&zones_filter, HAL_GetTick())) return 0; /* no release while the required zones heartbeat is not there */
     return EstopBrain_RequestRelease(&estop_brain, HAL_GetTick(), expected_slots_mask);
 }
 

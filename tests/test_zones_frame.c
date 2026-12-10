@@ -54,6 +54,33 @@ int main(void)
             failures++;
         }
     }
+    {
+        /* required (the default): held from the start, released by a fresh heartbeat, held again when it is too old or lost; never with the filter off */
+        const uint8_t body[7] = {2, 1, 0x01, 0x00, 0, 0, 0};
+        uint8_t frame[8];
+        ZonesFilter_t z;
+        memcpy(frame, body, 7);
+        frame[7] = Zones_Crc8(body, 7);
+        ZonesFilter_Init(&z);
+        if (ZonesFilter_Holds(&z, 0) != (HYDRA_ZONES_CAN_FILTER && HYDRA_ZONES_REQUIRED ? 1u : 0u)) {
+            printf("  FAIL: before the first heartbeat the hold is wrong\n");
+            failures++;
+        }
+        (void)ZonesFilter_OnFrame(&z, 100u, ZONES_CAN_ID, frame, 8);
+        if (ZonesFilter_Holds(&z, 100u) != 0u) {
+            printf("  FAIL: a fresh heartbeat must end the hold\n");
+            failures++;
+        }
+        if (ZonesFilter_Holds(&z, 101u + ZONES_MAX_AGE_MS) != (HYDRA_ZONES_CAN_FILTER && HYDRA_ZONES_REQUIRED ? 1u : 0u)) {
+            printf("  FAIL: an old heartbeat must hold again\n");
+            failures++;
+        }
+        (void)ZonesFilter_Tick(&z, 101u + ZONES_MAX_AGE_MS);
+        if (ZonesFilter_Holds(&z, 60000u) != (HYDRA_ZONES_CAN_FILTER && HYDRA_ZONES_REQUIRED ? 1u : 0u)) {
+            printf("  FAIL: the hold must stay after the loss\n");
+            failures++;
+        }
+    }
     if (HYDRA_ZONES_CAN_FILTER) {
         /* the service starts again with a lower counter after the loss: its heartbeat arms the watch again */
         const uint8_t high[7] = {2, 1, 0x40, 0x9C, 0, 0, 0};

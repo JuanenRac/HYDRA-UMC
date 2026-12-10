@@ -221,7 +221,16 @@ void SpiApp_Pump(void)
 {
     uint8_t reason = 0, scan_id = 0;
     if (SpiApp_TakeTrip(&g_spi_app, &reason)) KinematicBrainCan_EstopTrip(reason);
-    if (SpiApp_TakeRelease(&g_spi_app)) (void)KinematicBrainCan_EstopRequestRelease((uint8_t)HYDRA_SPI_RELEASE_EXPECTED_MASK);
+#if HYDRA_SPI_ZONES_HEARTBEAT
+    /* before a release is looked at: a lost or (when required) missing heartbeat stops the stack first */
+    const uint8_t zones_lost = SpiApp_ZonesTick(&g_spi_app, HAL_GetTick(), (uint32_t)HYDRA_SPI_ZONES_MAX_AGE_MS);
+    const uint8_t zones_hold = SpiApp_ZonesHold(&g_spi_app, HAL_GetTick(), (uint32_t)HYDRA_SPI_ZONES_MAX_AGE_MS);
+    if (zones_lost || zones_hold) KinematicBrainCan_EstopTrip((uint8_t)SPI_APP_ZONES_REASON);
+#else
+    const uint8_t zones_hold = 0u;
+#endif
+    /* a release asked for while the zones chain is not there is taken and dropped: it must be asked for again */
+    if (SpiApp_TakeRelease(&g_spi_app) && !zones_hold) (void)KinematicBrainCan_EstopRequestRelease((uint8_t)HYDRA_SPI_RELEASE_EXPECTED_MASK);
     if (SpiApp_TakeScan(&g_spi_app, &scan_id)) SpiApp_RunScan(scan_id);
     uint8_t fram_request[8], fram_reply[8];
     if (SpiApp_TakeFram(&g_spi_app, fram_request) && FramNode_Handle(&g_fram_node, FRAM_BRAIN_ID, 0u, fram_request, 8u, fram_reply)) SpiApp_FramDone(&g_spi_app, fram_reply);
@@ -230,9 +239,6 @@ void SpiApp_Pump(void)
         uint8_t health[8], health_age = 0u;
         SpiApp_PublishHealth(&g_spi_app, slot, KinematicBrainCan_ReadHealth(slot, health, &health_age) ? health : NULL, health_age);
     }
-#endif
-#if HYDRA_SPI_ZONES_HEARTBEAT
-    if (SpiApp_ZonesTick(&g_spi_app, HAL_GetTick(), (uint32_t)HYDRA_SPI_ZONES_MAX_AGE_MS)) KinematicBrainCan_EstopTrip((uint8_t)SPI_APP_ZONES_REASON);
 #endif
 
     /* published after the requests ran, so the telemetry that follows a stop already says the stop is latched */

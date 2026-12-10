@@ -161,6 +161,12 @@ class SpiApp:
             return True
         return False
 
+    def zones_hold(self, now_ms: int, max_age_ms: int = 1000, required: bool = True) -> bool:
+        """True while the stack is held stopped: the zones chain is required and no fresh heartbeat is there (none yet, lost, or too old)."""
+        if not required:
+            return False
+        return not self.zones_armed or ((now_ms - self.zones_last_ms) & 0xFFFFFFFF) > max_age_ms
+
     def scan_finished(self, scan_id: int, verdicts: list[int]) -> None:
         self.scan_verdicts = list(verdicts)
         self.scan_done_id, self.scan_done = scan_id, True

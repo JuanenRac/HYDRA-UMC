@@ -121,6 +121,25 @@ class TwinFollowsTheContract(unittest.TestCase):
         self.assertFalse(app.zones_tick(103_000))
         self.assertTrue(app.zones_tick(104_001))
 
+    def test_a_required_heartbeat_holds_the_stack_from_the_start_and_after_a_loss(self):
+        app = self.full()
+        self.assertTrue(app.zones_hold(5), "no heartbeat yet")
+        self.assertFalse(app.zones_hold(5, required=False))
+        app.on_receive(spi_frame.build(0, 0, spi_system.ZONES_HEARTBEAT, b"ZONE", 1))
+        app.zones_tick(100)
+        self.assertFalse(app.zones_hold(100))
+        self.assertTrue(app.zones_hold(1101), "too old, before the watchdog ran")
+        self.assertTrue(app.zones_tick(1101))
+        self.assertTrue(app.zones_hold(60_000), "the hold stays after the trip")
+
+    def test_the_firmware_ships_the_heartbeat_as_required_and_checks_it_before_a_release(self):
+        for name in ("spi_app.h", "zones_frame.h"):
+            self.assertRegex(text(CM4 / name), r"#ifndef HYDRA_ZONES_REQUIRED\s*\n#define HYDRA_ZONES_REQUIRED 1")
+        driver = text(CM4 / "SpiApp.c")
+        self.assertLess(driver.index("SpiApp_ZonesHold("), driver.index("SpiApp_TakeRelease("))
+        can = text(CM4 / "KinematicBrainCan.c")
+        self.assertEqual(can.count("ZonesFilter_Holds("), 2, "in the periodic stop work and in the request of a release")
+
     def test_the_clock_of_the_heartbeat_wraps(self):
         app = self.full()
         app.on_receive(spi_frame.build(0, 0, spi_system.ZONES_HEARTBEAT, b"ZONE", 1))

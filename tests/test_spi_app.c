@@ -417,6 +417,28 @@ static void run_with_switches_on(void)
                     "the stack stopped with the reason safety zone");
     }
 
+    /* the heartbeat is required: the stack is held stopped from the start, a release does not end the stop without it, and a loss holds it again */
+    {
+        SpiApp_t app = make_app(1u, 1u, 0u);
+        TEST_ASSERT(HYDRA_ZONES_REQUIRED == 1, "the zones chain is required unless a build says otherwise");
+        TEST_ASSERT(SpiApp_ZonesHold(&app, 5u, 1000u) == 1u, "no heartbeat yet: held from the start");
+        Rig_t rig;
+        memset(&rig, 0, sizeof rig);
+        EstopBrain_Reset(&rig.brain, 0u);
+        TEST_ASSERT(EstopBrain_RequestRelease(&rig.brain, 10u, 0u) == 1u, "a release is asked for");
+        if (SpiApp_ZonesHold(&app, 10u, 1000u)) EstopBrain_Trip(&rig.brain, 10u, SPI_APP_ZONES_REASON);
+        uint8_t frame[8];
+        (void)EstopBrain_Tick(&rig.brain, 11u, frame);
+        TEST_ASSERT(rig.brain.tripped == 1u && rig.brain.release_state != ESTOP_RELEASE_PENDING, "without the heartbeat the release is cancelled and the stack stays stopped");
+        make_wire(wire, 0u, SPI_SYS_ZONES_HEARTBEAT, zone, 4u, 1, 1u);
+        (void)SpiApp_OnReceive(&app, wire);
+        (void)SpiApp_ZonesTick(&app, 100u, 1000u);
+        TEST_ASSERT(SpiApp_ZonesHold(&app, 100u, 1000u) == 0u, "a fresh heartbeat lets a release through");
+        TEST_ASSERT(SpiApp_ZonesHold(&app, 1101u, 1000u) == 1u, "an old one does not, even before the watchdog ran");
+        TEST_ASSERT(SpiApp_ZonesTick(&app, 1101u, 1000u) == 1u, "the loss is reported");
+        TEST_ASSERT(SpiApp_ZonesHold(&app, 60000u, 1000u) == 1u, "and the hold stays after the trip until a new heartbeat");
+    }
+
     /* read only: the heartbeat is refused because acting on the stack needs the stop switch */
     {
         SpiApp_t app = make_app(1u, 0u, 0u);

@@ -20,8 +20,8 @@
  *
  * Switches (0 by default, so the firmware does not start the service until a build asks for it): HYDRA_SPI_APP. It also needs HYDRA_SPI_SYSTEM
  * (telemetry and probe) and, for stop and release, HYDRA_SPI_STOP_COMMAND. HYDRA_SPI_ZONES_HEARTBEAT makes the application stop the stack when the
- * heartbeat of the safety-zones chain (type 0x26, sent by the CM5 only while the chain is healthy) has come and then stops coming; it never trips
- * before the first heartbeat, so a machine without that service is not affected. HYDRA_SPI_HEALTH answers the health query (0x27 / 0x2A) with the last health
+ * heartbeat of the safety-zones chain (type 0x26, sent by the CM5 only while the chain is healthy) stops coming, and with HYDRA_ZONES_REQUIRED (on by
+ * default) keep it stopped until a fresh heartbeat is there, from the start and after every loss. HYDRA_SPI_HEALTH answers the health query (0x27 / 0x2A) with the last health
  * frame of each board, which the STACK A task copies here (SpiApp_PublishHealth); it needs HYDRA_SPI_SYSTEM and is read only. docs/SPI_SYSTEM.md is the contract.
  * ========================================================================== */
 #ifndef HYDRA_UMC_SPI_APP_H
@@ -53,6 +53,11 @@
 #endif
 #ifndef HYDRA_SPI_ZONES_MAX_AGE_MS
 #define HYDRA_SPI_ZONES_MAX_AGE_MS 1000u /* the oldest heartbeat that still counts; the safety-zones service sends one every 100 ms */
+#endif
+/* With a zones check built in, the heartbeat is REQUIRED (the default): the stack stays stopped, and no release ends the stop, until a heartbeat has come
+ * and while the last one is not fresh. HYDRA_ZONES_REQUIRED=0 goes back to a watch that only starts with the first heartbeat. */
+#ifndef HYDRA_ZONES_REQUIRED
+#define HYDRA_ZONES_REQUIRED 1
 #endif
 #define SPI_APP_ZONES_REASON 0x04u /* ESTOP_REASON_SAFETY_ZONE of estop_can.h (tests/test_spi_app.py compares the two) */
 
@@ -304,6 +309,15 @@ static inline uint8_t SpiApp_ZonesTick(SpiApp_t *app, uint32_t now_ms, uint32_t 
         return 1u;
     }
     return 0u;
+}
+
+/* 1 while the stack must be held stopped because the zones chain is required and has no fresh heartbeat: none came yet, it was lost, or it is too old.
+ * The caller trips on every pass while this is 1, which also cancels a release in progress. Always 0 with HYDRA_ZONES_REQUIRED=0. */
+static inline uint8_t SpiApp_ZonesHold(const SpiApp_t *app, uint32_t now_ms, uint32_t max_age_ms)
+{
+    if (!HYDRA_ZONES_REQUIRED) return 0u;
+    if (!app->zones_armed) return 1u;
+    return (uint8_t)((uint32_t)(now_ms - app->zones_last_ms) > max_age_ms ? 1u : 0u);
 }
 
 /* The STACK A task side of an F-RAM request: 1 once per request, with its 8 bytes. */

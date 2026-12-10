@@ -4,6 +4,7 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- **A build that watches the safety-zones heartbeat now requires it (`HYDRA_ZONES_REQUIRED`, `1` by default).** With `HYDRA_SPI_ZONES_HEARTBEAT=1` or `HYDRA_ZONES_CAN_FILTER=1` the brain stays stopped from the start until a heartbeat has come, refuses a release while the last one is not fresh, and stays stopped after a loss until it is back. Before, a safety-zones service that never started was never watched, and after one trip the machine could be released with the service still down. `HYDRA_ZONES_REQUIRED=0` restores the old behaviour. The two watches themselves still ship off. Host tests only; nothing has run on a board.
 - **The announcement of the silence of the brain travels on `0x002`, the identifier the tool heads listen on, and the safety-zones frame moves to `0x004` (both off as shipped).** Whatever sends the frame of the safety-zones service must use `0x004`. The tunnel of the controller board refuses `0x001` to `0x004`.
 
 ## [0.3.3] - H757 bring-up code behind switches, SPI boot master, stop announcement and README facts

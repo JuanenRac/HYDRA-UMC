@@ -5,8 +5,8 @@
  * =============================================================================
  * zones_frame.h - the filter of the brain for the frame of the safety-zones service on identifier 0x004 (HAL-free, host-testable). The twin of tools/zones_frame.py (read its header):
  * the brain has its OWN filter for the identifier, checks the frame and asks for a TRIP with the reason safety-zone (ESTOP_REASON_SAFETY_ZONE) when the frame is a stop request, is damaged
- * (a damaged frame can only cause a stop) or when the heartbeats that had started stop coming. A heartbeat refreshes the clock only when its sequence is newer. It never trips before the
- * first heartbeat and is armed again by the next one after a loss. The switch HYDRA_ZONES_CAN_FILTER ships off: with it off every function answers 0 and the brain does not even
+ * (a damaged frame can only cause a stop) or when the heartbeats that had started stop coming. A heartbeat refreshes the clock only when its sequence is newer, and the watch is armed
+ * again by the next one after a loss. With HYDRA_ZONES_REQUIRED (on by default) ZonesFilter_Holds also keeps the stack stopped while no fresh heartbeat is there, from the start. The switch HYDRA_ZONES_CAN_FILTER ships off: with it off every function answers 0 and the brain does not even
  * program the filter. tests/test_zones_frame.c runs it against the vectors that tools/gen_zones_vectors.py writes from the Python reference. Nothing here has run on a board.
  * ============================================================================= */
 #ifndef ZONES_FRAME_H
@@ -19,6 +19,12 @@
 #endif
 #ifndef ZONES_MAX_AGE_MS
 #define ZONES_MAX_AGE_MS 1000u /* the oldest heartbeat that still counts; the service sends one every 100 ms */
+#endif
+
+/* With a zones check built in, the heartbeat is REQUIRED (the default): the stack stays stopped, and no release ends the stop, until a heartbeat has come
+ * and while the last one is not fresh. HYDRA_ZONES_REQUIRED=0 goes back to a watch that only starts with the first heartbeat. */
+#ifndef HYDRA_ZONES_REQUIRED
+#define HYDRA_ZONES_REQUIRED 1
 #endif
 
 #define ZONES_CAN_ID 0x004u
@@ -104,6 +110,19 @@ static inline uint8_t ZonesFilter_Tick(ZonesFilter_t *z, uint32_t now_ms)
         return 1;
     }
     return 0;
+}
+
+/* 1 while the stack must be held stopped because the filter is on, the zones service is required and there is no fresh heartbeat: none came yet, it
+ * was lost, or it is too old. Always 0 with the filter off or with HYDRA_ZONES_REQUIRED=0. */
+static inline uint8_t ZonesFilter_Holds(const ZonesFilter_t *z, uint32_t now_ms)
+{
+    if (!HYDRA_ZONES_REQUIRED || !z->enabled) {
+        return 0;
+    }
+    if (!z->seen || z->lost) {
+        return 1;
+    }
+    return (uint8_t)((uint32_t)(now_ms - z->last_heartbeat_ms) > ZONES_MAX_AGE_MS ? 1u : 0u);
 }
 
 #endif /* ZONES_FRAME_H */
