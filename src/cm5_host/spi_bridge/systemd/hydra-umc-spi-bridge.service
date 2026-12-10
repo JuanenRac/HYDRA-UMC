@@ -1,0 +1,43 @@
+# =============================================================================
+# HYDRA-UMC - spi_bridge, systemd unit of the CM5
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see repo root LICENSE
+# =============================================================================
+# Listens on this machine only. /etc/hydra-umc/spi-bridge.env (read by systemd as root) holds the token every caller must send
+# (HYDRA_UMC_SPI_BRIDGE_TOKEN, made by the installer of HYDRA-UMC-OS) and the wiring of this board:
+#   HYDRA_UMC_SPI_GPIO_CHIP=/dev/gpiochip0     the GPIO chip of the DATA_READY line
+#   HYDRA_UMC_SPI_GPIO_LINE=...                its line number
+#   HYDRA_UMC_SPI_BRIDGE_ZONES_TOKEN=...       only when HYDRA-UMC-SAFETY-ZONES asks for a token to read its state
+# Without the wiring, the environment file or the key file the service does not start; the brain then gets no heartbeat of the safety zones and
+# stays stopped. The heartbeat is sent only while the zones service says READY on the word of its observer.
+[Unit]
+Description=HYDRA-UMC SPI bridge (CM5 to the controller board)
+After=network-online.target hydra-umc-safety-zones.service
+Wants=network-online.target
+ConditionPathExists=/dev/spidev0.0
+
+[Service]
+Type=simple
+User=hydra-umc-spi
+Group=hydra-umc-spi
+SupplementaryGroups=spi gpio
+WorkingDirectory=/opt/hydra-umc/spi-bridge
+Environment=PYTHONPATH=/opt/hydra-umc/spi-bridge
+Environment=PYTHONUNBUFFERED=1
+Environment=HYDRA_UMC_SPI_DEVICE=/dev/spidev0.0
+EnvironmentFile=/etc/hydra-umc/spi-bridge.env
+LoadCredential=hmac:/etc/hydra-umc/spi-bridge.hmac
+ExecStart=/usr/bin/python3 -m spi_bridge serve --spi-device ${HYDRA_UMC_SPI_DEVICE} --gpio-chip ${HYDRA_UMC_SPI_GPIO_CHIP} --gpio-line ${HYDRA_UMC_SPI_GPIO_LINE} --hmac-key-file ${CREDENTIALS_DIRECTORY}/hmac --host 127.0.0.1 --port 8765 --zones-state-url http://127.0.0.1:8108
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryAccounting=yes
+MemoryHigh=96M
+MemoryMax=160M
+
+[Install]
+WantedBy=multi-user.target
