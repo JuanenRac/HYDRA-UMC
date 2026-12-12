@@ -14,6 +14,10 @@ MCU: STM32H745ZIT6 (2MB flash: 1MB Bank 1/CM7 + 1MB Bank 2/CM4, each 128KB
      see src/mcu_stm32h757/README.md). CM4 owns SPI1 (to the CM5) and
      FDCAN1 ("STACK A", up to 8 Robot Controller Boards); CM7 owns neither -
      it's reached only through the CM7<->CM4 IPC mailbox (section 2 below).
+     This is the explicit H745 profile (-DHYDRA_PLATFORM_H745). On the default H757
+     platform it is the other way round: the CM7 owns the host link (SPI3), FDCAN1
+     and I2C4 and is the gateway, and the CM4 is the backend that the CM7 reaches
+     through the same mailbox (src/mcu_stm32h757/Common/boot_roles.h, ipc_link.h).
 =============================================================================
 
 STATUS: sections 1-3 (SPI1 frame format, IPC mailbox frame format, the 3-way

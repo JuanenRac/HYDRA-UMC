@@ -17,7 +17,7 @@ A2, A1 and A0 are tied to ground, so the 7-bit address is `0x50`; WP is tied to 
 
 ## The path of a request
 
-CM5 -> SPI link (tier `SELF`) -> CM4 -> I2C4 -> U7. It never goes on a CAN bus and the controller boards do not take part (their bootloader no longer answers F-RAM requests). The CM4 owns the bus because it already runs the SPI service (`spi_app.h`) and the task that owns the emergency stop; the CM7 does not touch I2C4.
+CM5 -> SPI link (tier `SELF`) -> CM4 -> I2C4 -> U7. It never goes on a CAN bus and the controller boards do not take part (their bootloader no longer answers F-RAM requests). The CM4 owns the bus because it already runs the SPI service (`spi_app.h`) and the task that owns the emergency stop; the CM7 does not touch I2C4. That is the explicit H745 profile; on the default H757 platform the CM7 owns I2C4 (`CM7/FramI2c4.c`, started by the list of start-up stages with `HYDRA_FRAM_I2C4_CM7=1`) and the CM4 asks it through the mailbox.
 
 | Frame type | Name | Direction | Meaning |
 |---|---|---|---|

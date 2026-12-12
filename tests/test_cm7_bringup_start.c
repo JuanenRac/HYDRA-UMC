@@ -55,19 +55,22 @@ static void preset(uint32_t cr, int vos_ready, uint32_t sdsr)
 
 #define ALL_READY (RCC_CR_HSERDY | RCC_CR_PLL1RDY | RCC_CR_PLL2RDY)
 
+/* the two bus stages of the list are not built into this program: they are skipped, which is not a failure */
+#define BUS_BITS ((1u << CM7B_STAGE_STACK_BUS) | (1u << CM7B_STAGE_FRAM))
+
 int main(void)
 {
     Cm7BringupReport rep;
 
     preset(ALL_READY, 1, 0u);
     CHECK(Cm7Bringup_Start(&rep) == 0, "the start-up with everything ready succeeds");
-    CHECK(rep.ok == ((1u << CM7B_STAGE_CLOCK) | (1u << CM7B_STAGE_SDRAM)) && rep.failed == 0u && rep.skipped == 0u && !rep.fatal, "both stages worked");
+    CHECK(rep.ok == ((1u << CM7B_STAGE_CLOCK) | (1u << CM7B_STAGE_SDRAM)) && rep.failed == 0u && rep.skipped == BUS_BITS && !rep.fatal, "both stages worked and the two bus stages were skipped");
     CHECK(clock_calls == 1u && (stub_fmc1.BTCR[0] & (1UL << 31)) != 0UL, "the memory controller was started after the clock");
     CHECK((stub_rcc.CFGR & 7UL) == RCC_CFGR_SW_PLL1, "the core clock was switched");
 
     preset(0UL, 1, 0u);
     CHECK(Cm7Bringup_Start(&rep) == 1, "a crystal that does not become ready is fatal");
-    CHECK(rep.fatal == 1u && rep.failed == (1u << CM7B_STAGE_CLOCK) && rep.skipped == (1u << CM7B_STAGE_SDRAM) && rep.ok == 0u, "the clock failed and the memory was skipped");
+    CHECK(rep.fatal == 1u && rep.failed == (1u << CM7B_STAGE_CLOCK) && rep.skipped == ((1u << CM7B_STAGE_SDRAM) | BUS_BITS) && rep.ok == 0u, "the clock failed and the rest was skipped");
     CHECK(rep.first_failed == CM7B_STAGE_CLOCK && rep.first_error == (int)RCC_ERR_HSE, "the error is the one of the crystal");
     CHECK(clock_calls == 0u && stub_fmc1.BTCR[0] == BCR1_PRESET && stub_fmc56.SDCR[0] == 0UL, "the memory controller was not touched");
 

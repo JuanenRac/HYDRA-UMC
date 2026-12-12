@@ -473,6 +473,22 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "cm7_bringup_buses host logic tests passed",
+            "host_tests_cm7_bringup_buses",
+            "test_cm7_bringup_buses",
+            ["tests/stubs/h7bringupbus", "src/mcu_stm32h757/CM7", "src/mcu_stm32h757/CM4", H757_COMMON],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_SDRAM_FMC=1", "-DHYDRA_FDCAN1_START=1", "-DHYDRA_FRAM_I2C4_CM7=1"],
+            sources=(
+                "src/mcu_stm32h757/CM7/Cm7Bringup.c",
+                "src/mcu_stm32h757/CM7/RccCm7.c",
+                "src/mcu_stm32h757/CM7/SdramFmc.c",
+                "src/mcu_stm32h757/CM7/Fdcan1Start.c",
+                "src/mcu_stm32h757/CM7/FramI2c4.c",
+            ),
+        )
+    )
+    cases.append(
+        _t(
             "usb_host_plan host logic tests passed",
             "host_tests_usb_host_plan",
             "test_usb_host_plan",
@@ -1675,6 +1691,17 @@ class Stage2:
             r.ok("CM7 list of start-up stages compiles for the H757 platform")
         else:
             r.fail("CM7 list of start-up stages does NOT compile for the H757 platform - see errors above")
+            failed = True
+        busl_obj = f"{h7}/cm7_bringup_buses_h757_check_obj"
+        self.makedirs(busl_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_SDRAM_FMC=1", "-DHYDRA_FDCAN1_START=1", "-DHYDRA_FRAM_I2C4_CM7=1",
+            f"-I{root}/src/mcu_stm32h757/CM7", f"-I{root}/src/mcu_stm32h757/CM4", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/Cm7Bringup.c", "-o", f"{busl_obj}/Cm7Bringup.o",
+        ) == 0:
+            r.ok("CM7 list of start-up stages with the stack bus and the F-RAM bus compiles for the H757 platform")
+        else:
+            r.fail("CM7 list of start-up stages with the stack bus and the F-RAM bus does NOT compile for the H757 platform - see errors above")
             failed = True
         usbh_obj = f"{h7}/cm7_usb_host_fs_h757_check_obj"
         self.makedirs(usbh_obj)
