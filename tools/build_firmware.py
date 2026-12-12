@@ -489,6 +489,20 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "gateway_cm7 host logic tests passed",
+            "host_tests_gateway_cm7",
+            "test_gateway_cm7",
+            ["tests/stubs/h7gateway", "src/mcu_stm32h757/CM7", CM4_BOOT, H757_COMMON],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_GATEWAY_CM7=1", "-DHYDRA_HOST_LINK_MASTER=1", "-DHYDRA_GATEWAY_FDCAN1=1"],
+            sources=(
+                "src/mcu_stm32h757/CM7/GatewayCm7.c",
+                "src/mcu_stm32h757/CM7/HostLinkSpi3.c",
+                "src/mcu_stm32h757/CM7/GatewayFdcan1.c",
+            ),
+        )
+    )
+    cases.append(
+        _t(
             "usb_host_plan host logic tests passed",
             "host_tests_usb_host_plan",
             "test_usb_host_plan",
@@ -1702,6 +1716,17 @@ class Stage2:
             r.ok("CM7 list of start-up stages with the stack bus and the F-RAM bus compiles for the H757 platform")
         else:
             r.fail("CM7 list of start-up stages with the stack bus and the F-RAM bus does NOT compile for the H757 platform - see errors above")
+            failed = True
+        gwc_obj = f"{h7}/cm7_gateway_cm7_h757_check_obj"
+        self.makedirs(gwc_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_GATEWAY_CM7=1", "-DHYDRA_HOST_LINK_MASTER=1", "-DHYDRA_GATEWAY_FDCAN1=1",
+            f"-I{root}/src/mcu_stm32h757/CM7", f"-I{root}/src/mcu_stm32h757/CM4/boot", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/GatewayCm7.c", "-o", f"{gwc_obj}/GatewayCm7.o",
+        ) == 0:
+            r.ok("CM7 gateway task (host link, mailbox and stack tier) compiles for the H757 platform")
+        else:
+            r.fail("CM7 gateway task (host link, mailbox and stack tier) does NOT compile for the H757 platform - see errors above")
             failed = True
         usbh_obj = f"{h7}/cm7_usb_host_fs_h757_check_obj"
         self.makedirs(usbh_obj)

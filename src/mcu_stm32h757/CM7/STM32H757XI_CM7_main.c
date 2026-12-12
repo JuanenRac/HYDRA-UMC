@@ -61,8 +61,14 @@
 #include "task.h"
 #include "stm32h7xx_hal.h"
 #include "Cm7Bringup.h" /* an empty unit while HYDRA_CM7_BRINGUP is 0 */
+#include "GatewayCm7.h"  /* an empty unit while HYDRA_GATEWAY_CM7 is 0 */
 
+#if HYDRA_GATEWAY_CM7
+#include "ipc_hal.h" /* the operations on the mailbox; it refreshes this watchdog (the handle below) while the gateway waits for the other core */
+IWDG_HandleTypeDef hiwdg;
+#else
 static IWDG_HandleTypeDef hiwdg;
+#endif
 
 static void GPIO_Init(void)
 {
@@ -86,6 +92,26 @@ static void vBlinkTask(void *pvParameters)
   }
 }
 
+#if HYDRA_GATEWAY_CM7
+/* The task of the gateway (GatewayCm7.h): one step of the host link every millisecond. A request that waits for the other core or for the stack bus waits inside the step and
+ * refreshes the watchdog there; the task of the blink keeps refreshing it the rest of the time. The status of the start is kept for the debug port: 0 is a gateway that runs. */
+volatile int g_gateway_status = -1;
+
+static void GatewayKick(void)
+{
+  HAL_IWDG_Refresh(&hiwdg);
+}
+
+static void vGatewayTask(void *pvParameters)
+{
+  (void)pvParameters;
+  for (;;) {
+    (void)GatewayCm7_Step(HAL_GetTick());
+    vTaskDelay(pdMS_TO_TICKS(1));
+  }
+}
+#endif
+
 int main(void)
 {
   /* Re-arm/refresh this same IWDG1 the bootloader already started (see
@@ -104,6 +130,9 @@ int main(void)
 
   HAL_Init();
 
+#if HYDRA_GATEWAY_CM7
+  FDCAN_HandleTypeDef *stack_bus = NULL; /* FDCAN1 as the stack-bus stage left it, when that stage worked */
+#endif
 #if HYDRA_CM7_BRINGUP
   /* The start-up of the H757 board (clock first, then the external memory; Cm7Bringup.h). A required stage that failed leaves the machine in its safe state: nothing
    * else is started and the watchdog resets the chip. The tick of the scheduler follows the clock the first stage set up (FreeRTOSConfig.h). */
@@ -113,6 +142,9 @@ int main(void)
       __disable_irq();
       for (;;) { }
     }
+#if HYDRA_GATEWAY_CM7 && HYDRA_FDCAN1_START
+    if ((bringup.ok >> CM7B_STAGE_STACK_BUS) & 1u) stack_bus = Cm7Bringup_StackBus();
+#endif
   }
 #endif
 
@@ -123,6 +155,26 @@ int main(void)
   GPIO_Init();
 
   xTaskCreate(vBlinkTask, "blink", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, NULL);
+
+#if HYDRA_GATEWAY_CM7
+  /* The gateway of the CM7 (GatewayCm7.h): it binds the stack tier to the FDCAN1 the stages left started (none: the host gets STATUS_ERROR for that tier), builds the dispatch over the
+   * mailbox of the hardware semaphores and starts SPI3 last. A gateway that does not start leaves the status below set and the host link silent; nothing else changes, and the
+   * emergency stop does not depend on it. */
+  __HAL_RCC_HSEM_CLK_ENABLE();
+  {
+    GatewayCm7Config gateway;
+    GatewayCm7_Defaults(&gateway, stack_bus, &IPC_HAL_OPS, NULL, IPC_MAILBOX);
+    gateway.kick = GatewayKick;
+#if HYDRA_CM7_BRINGUP && HYDRA_FDCAN1_START
+    if (stack_bus != NULL) {
+      gateway.error_counters = Fdcan1Start_ErrorCounters;
+      gateway.error_ctx = stack_bus;
+    }
+#endif
+    g_gateway_status = (int)GatewayCm7_Init(&gateway);
+    if (g_gateway_status == (int)GWCM7_OK) xTaskCreate(vGatewayTask, "gateway", 8u * configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, NULL);
+  }
+#endif
 
   vTaskStartScheduler();
 
