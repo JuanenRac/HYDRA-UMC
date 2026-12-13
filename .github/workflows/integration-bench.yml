@@ -19,9 +19,6 @@ on:
       - "contracts/**"
       - ".github/workflows/integration-bench.yml"
   workflow_dispatch:
-  schedule:
-    - cron: "27 3 * * 1"  # weekly (Monday, UTC), on a minute of its own so that the benches do not queue behind each other
-
 permissions:
   contents: read
 
