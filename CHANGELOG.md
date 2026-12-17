@@ -4,6 +4,8 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- **The README is regenerated from its source:** the iOS app is listed as SwiftUI in the related repositories, in the eight languages.
+
 - **The identifiers of the low CAN plan are held together by a test (`tests/test_can_id_plan.py`), and the table of switches no longer says that the announcement of the silence of the brain is on `0x003`:** the announcement is on `0x002`, the safety-zones frame on `0x004`, `0x003` is reserved and closed to the relay tunnel. `docs/ESTOP_CAN.md` now says who sends the safety-zones frame (the safe heartbeat of HYDRA-UMC-SAFETY-ZONES, on `heartbeat_id`, `0x004` by default) and that a `can_estop.json` that still says `2` has to say `4`. Nothing ran on a bus; whether the bridge of the CM5 puts the frame on the physical bus stays a bench question (row 17).
 
 - **The test of the platform header lists the start-up of the CM7 among the sources that include it (`tests/test_platform_header.py`):** `src/mcu_stm32h757/CM7/Cm7Bringup.c` includes `platform_profile.h` because the stack-bus stage checks its starting values against the kernel clock and the bit rate of the profile, but the list of allowed includers did not name it, so the Python tests that run before the firmware build failed. The list now has it; no firmware source changes.
