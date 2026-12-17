@@ -4,6 +4,8 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- **The test of the platform header lists the start-up of the CM7 among the sources that include it (`tests/test_platform_header.py`):** `src/mcu_stm32h757/CM7/Cm7Bringup.c` includes `platform_profile.h` because the stack-bus stage checks its starting values against the kernel clock and the bit rate of the profile, but the list of allowed includers did not name it, so the Python tests that run before the firmware build failed. The list now has it; no firmware source changes.
+
 ## [0.3.4] - The spi_bridge unit, zones watched out of the box and a token for the bridge
 
 - **The shared tool lock no longer names the removed workflow:** `tools/shared_tools.lock.json` drops `dashboard-dispatch.yml`, which is not part of the repository any more.
