@@ -91,6 +91,127 @@ static int Cm7Bringup_FramRun(void *ctx)
 }
 #endif
 
+#if HYDRA_ADC_CM7
+/* The starting values of config/adc.cfg (16 bits, 8 conversions averaged, 10 ms, sample time code 1 = 64.5 cycles); tests/test_cm7_bringup_stages.py keeps them equal. */
+static const AdcpConfig CM7B_ADC_CONFIG = {3300u, 16u, 8u, 10u, 1u};
+
+/* The three ADCs are started one after the other; the first one that is refused ends the stage with its number in the error. */
+static int Cm7Bringup_AdcRun(void *ctx)
+{
+    (void)ctx;
+    for (uint8_t adc = 1u; adc <= 3u; adc++) {
+        const int rc = AdcReader_Open(adc, &CM7B_ADC_CONFIG);
+        if (rc != ADCR_OK) return CM7B_ERR_ADC | ((int)adc << 4) | rc;
+    }
+    return 0;
+}
+#endif
+
+#if HYDRA_DAC_CM7
+/* The starting values of config/dac.cfg: reference 3.3 V, gain 186/61, both outputs capped at 9.9 V. */
+static const DacpConfig CM7B_DAC_CONFIG = {3300u, 186u, 61u, {9900u, 9900u}};
+
+/* DacOut_Open already writes code 0 before it starts each output; the stage then asks for 0 V on both outputs, so that nothing but 0 V is ever asked for at start-up. */
+static int Cm7Bringup_DacRun(void *ctx)
+{
+    (void)ctx;
+    int rc = DacOut_Open(&CM7B_DAC_CONFIG);
+    if (rc != DACO_OK) return CM7B_ERR_DAC | rc;
+    for (unsigned channel = 1u; channel <= DACP_CHANNELS; channel++) {
+        rc = DacOut_SetMillivolts(channel, 0u);
+        if (rc != DACO_OK) return CM7B_ERR_DAC | rc;
+    }
+    return 0;
+}
+#endif
+
+#if HYDRA_I2C_BUSES_CM7
+#include "i2c_plan.h"
+
+/* The starting values of the three buses of config/i2c_buses.cfg: the kernel clock is the one of the APB1 of the tree; the touch controller bus runs at 400 kHz. */
+static const I2cpConfig CM7B_I2C_CONFIG[I2CB_COUNT] = {
+    {100000000u, 100000u, 400u, 100u, 1u, 0u},
+    {100000000u, 400000u, 200u, 50u, 1u, 0u},
+    {100000000u, 100000u, 400u, 100u, 1u, 0u},
+};
+
+/* Each bus gets the timing word of its own plan (no word, no peripheral); the first bus that fails ends the stage. */
+static int Cm7Bringup_I2cRun(void *ctx)
+{
+    (void)ctx;
+    for (unsigned bus = 0u; bus < I2CB_COUNT; bus++) {
+        I2cpPlan plan;
+        const int made = I2cPlan_Make(&CM7B_I2C_CONFIG[bus], &plan);
+        if (made != I2CP_OK) return CM7B_ERR_I2C_PLAN | (int)(bus << 4) | made;
+        if (!I2cBuses_Open(bus, plan.timingr)) return CM7B_ERR_I2C_OPEN | (int)bus;
+    }
+    return 0;
+}
+#endif
+
+#if HYDRA_TMC_CARD_SPI6
+/* A busy wait of the core, from the clock of the profile: about 4 cycles for a turn of the loop. */
+static void Cm7Bringup_DelayUs(uint32_t microseconds)
+{
+    volatile uint32_t turns = microseconds * (HYDRA_CLOCK_SYSCLK_HZ / 4000000UL);
+    while (turns != 0u) turns--;
+}
+
+/* The starting values of config/tmc_card.cfg: 5 us for the select lines to settle, 20 ms for one datagram. */
+static int Cm7Bringup_Spi6Run(void *ctx)
+{
+    (void)ctx;
+    const TmcCardSpi6Config config = {5u, 20u, Cm7Bringup_DelayUs};
+    return TmcCardSpi6_Init(&config) ? 0 : CM7B_ERR_SPI6;
+}
+#endif
+
+#if HYDRA_USB_HOST_CM7
+/* The starting values of config/usb_host.cfg: 8 host channels, VBUS sensed on PA9, no start-of-frame pin, interrupt priority 5. */
+static const UsbpConfig CM7B_USB_CONFIG = {8u, 1u, 0u, 5u};
+
+static int Cm7Bringup_UsbRun(void *ctx)
+{
+    (void)ctx;
+    const int rc = UsbHostFs_Open(&CM7B_USB_CONFIG);
+    return rc == USBH_OK ? 0 : CM7B_ERR_USB | rc;
+}
+#endif
+
+#if HYDRA_DSI_HOST
+/* The link of the panel as in config/panel.cfg and config/display.cfg: 2 lanes at 600 Mbit/s, 16 bits, 60 Hz, 1280 by 720 with the porches of the display. The reset of the panel and
+ * its init table are not part of this stage (Common/panel_start.h). */
+static const DsipConfig CM7B_DSI_CONFIG = {25000000UL, 2u, 600000UL, 5u, 16u, 60u, 1280u, 720u, 4u, 60u, 60u, 4u, 16u, 16u};
+
+static int Cm7Bringup_DsiRun(void *ctx)
+{
+    (void)ctx;
+    DsipPlan plan;
+    const int made = DsiPlan_Make(&CM7B_DSI_CONFIG, &plan);
+    if (made != DSIP_OK) return CM7B_ERR_DSI_PLAN | made; /* no plan: the host is not touched */
+    const int rc = DsiHost_Open(&CM7B_DSI_CONFIG, &plan);
+    return rc == DSIH_OK ? 0 : CM7B_ERR_DSI_OPEN | rc;
+}
+#endif
+
+#if HYDRA_PIN_HASH_CM7
+static int Cm7Bringup_HashRun(void *ctx)
+{
+    (void)ctx;
+    return HashCm7_Init() ? 0 : CM7B_ERR_HASH; /* HashCm7_Init answers 1 when it is ready */
+}
+#endif
+
+#if HYDRA_PIN_BENCH_CM7
+/* Only the cycle counter is switched on here; the bench itself (PinBenchCm7_Run) is run by whoever asks for it. */
+static int Cm7Bringup_PinBenchRun(void *ctx)
+{
+    (void)ctx;
+    DwtCycles_Enable();
+    return 0;
+}
+#endif
+
 int Cm7Bringup_Start(Cm7BringupReport *report)
 {
     Cm7Stage stages[CM7B_STAGE_COUNT];
@@ -110,11 +231,52 @@ int Cm7Bringup_Start(Cm7BringupReport *report)
     stages[CM7B_STAGE_FRAM].required = 0u;
     stages[CM7B_STAGE_FRAM].needs = 0u;
     stages[CM7B_STAGE_FRAM].run = NULL;
+    stages[CM7B_STAGE_ADC].ctx = NULL;
+    stages[CM7B_STAGE_ADC].required = 0u;
+    stages[CM7B_STAGE_ADC].needs = 0u;
+    stages[CM7B_STAGE_ADC].run = NULL;
+    stages[CM7B_STAGE_DAC].ctx = NULL;
+    stages[CM7B_STAGE_DAC].required = 0u;
+    stages[CM7B_STAGE_DAC].needs = 0u;
+    stages[CM7B_STAGE_DAC].run = NULL;
+    stages[CM7B_STAGE_I2C_BUSES].ctx = NULL;
+    stages[CM7B_STAGE_I2C_BUSES].required = 0u;
+    stages[CM7B_STAGE_I2C_BUSES].needs = 0u;
+    stages[CM7B_STAGE_I2C_BUSES].run = NULL;
+    stages[CM7B_STAGE_SPI6].ctx = NULL;
+    stages[CM7B_STAGE_SPI6].required = 0u;
+    stages[CM7B_STAGE_SPI6].needs = 0u;
+    stages[CM7B_STAGE_SPI6].run = NULL;
+    stages[CM7B_STAGE_USB_HOST].ctx = NULL;
+    stages[CM7B_STAGE_USB_HOST].required = 0u;
+    stages[CM7B_STAGE_USB_HOST].needs = 0u;
+    stages[CM7B_STAGE_USB_HOST].run = NULL;
+    stages[CM7B_STAGE_DSI].ctx = NULL;
+    stages[CM7B_STAGE_DSI].required = 0u;
+    stages[CM7B_STAGE_DSI].needs = 0u;
+    stages[CM7B_STAGE_DSI].run = NULL;
+    stages[CM7B_STAGE_HASH].ctx = NULL;
+    stages[CM7B_STAGE_HASH].required = 0u;
+    stages[CM7B_STAGE_HASH].needs = 0u;
+    stages[CM7B_STAGE_HASH].run = NULL;
+    stages[CM7B_STAGE_PIN_BENCH].ctx = NULL;
+    stages[CM7B_STAGE_PIN_BENCH].required = 0u;
+    stages[CM7B_STAGE_PIN_BENCH].needs = 0u;
+    stages[CM7B_STAGE_PIN_BENCH].run = NULL;
 #if HYDRA_RCC_CM7
     stages[CM7B_STAGE_CLOCK].run = Cm7Bringup_Clock;
     stages[CM7B_STAGE_SDRAM].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK); /* the memory is started on the clock the first stage set up */
     stages[CM7B_STAGE_STACK_BUS].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK); /* the kernel clock of FDCAN is the one the clock stage chose */
     stages[CM7B_STAGE_FRAM].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);      /* and the timing word of I2C4 is worked out for that clock */
+    /* every peripheral that follows is clocked or divided from the tree the clock stage set up */
+    stages[CM7B_STAGE_ADC].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
+    stages[CM7B_STAGE_DAC].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
+    stages[CM7B_STAGE_I2C_BUSES].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
+    stages[CM7B_STAGE_SPI6].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
+    stages[CM7B_STAGE_USB_HOST].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
+    stages[CM7B_STAGE_DSI].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
+    stages[CM7B_STAGE_HASH].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
+    stages[CM7B_STAGE_PIN_BENCH].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
 #endif
 #if HYDRA_FDCAN1_START
     stages[CM7B_STAGE_STACK_BUS].run = Cm7Bringup_StackBusRun;
@@ -124,6 +286,30 @@ int Cm7Bringup_Start(Cm7BringupReport *report)
 #endif
 #if HYDRA_SDRAM_FMC
     stages[CM7B_STAGE_SDRAM].run = Cm7Bringup_Sdram;
+#endif
+#if HYDRA_ADC_CM7
+    stages[CM7B_STAGE_ADC].run = Cm7Bringup_AdcRun;
+#endif
+#if HYDRA_DAC_CM7
+    stages[CM7B_STAGE_DAC].run = Cm7Bringup_DacRun;
+#endif
+#if HYDRA_I2C_BUSES_CM7
+    stages[CM7B_STAGE_I2C_BUSES].run = Cm7Bringup_I2cRun;
+#endif
+#if HYDRA_TMC_CARD_SPI6
+    stages[CM7B_STAGE_SPI6].run = Cm7Bringup_Spi6Run;
+#endif
+#if HYDRA_USB_HOST_CM7
+    stages[CM7B_STAGE_USB_HOST].run = Cm7Bringup_UsbRun;
+#endif
+#if HYDRA_DSI_HOST
+    stages[CM7B_STAGE_DSI].run = Cm7Bringup_DsiRun;
+#endif
+#if HYDRA_PIN_HASH_CM7
+    stages[CM7B_STAGE_HASH].run = Cm7Bringup_HashRun;
+#endif
+#if HYDRA_PIN_BENCH_CM7
+    stages[CM7B_STAGE_PIN_BENCH].run = Cm7Bringup_PinBenchRun;
 #endif
     return Cm7Bringup_Run(stages, CM7B_STAGE_COUNT, report);
 }

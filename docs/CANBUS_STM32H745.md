@@ -1,23 +1,28 @@
 # CANBUS_STM32H745
 
-> **Target hardware.** The board is an STM32H757 with an NVIDIA Jetson Orin NX 16 GB as host, and the Compute Module 5 is the pilot bench. This file keeps the name of the STM32H745 development target that the firmware sources still build for, and what it states about the CM4, the mailbox and the SPI slave describes that code as it is today.
+> **Target hardware.** The board is an STM32H757 (XIH6, TFBGA240) with an NVIDIA Jetson Orin NX 16 GB as host, and the Compute Module 5 is the pilot bench. The firmware builds for the H757 platform by default: the CM7 owns the host link (SPI3, the board is the SPI master), FDCAN1 and I2C4 and is the gateway; the CM4 is the backend that the CM7 reaches through the mailbox. The STM32H745ZIT6 of the earlier bench is the explicit profile `-DHYDRA_PLATFORM_H745`, in which the CM4 is the gateway (SPI1 slave of the CM5); sections 1 and 3 below describe that profile and say what is different on the H757. The file keeps the name H745 because the build target and the paths that cite it do.
 
 ```text
 =============================================================================
-CAN BUS / SPI-OTA COMMAND MAP - KINEMATIC BRAIN (STM32H745ZIT6, dual-core)
+CAN BUS / SPI-OTA COMMAND MAP - KINEMATIC BRAIN (STM32H757XIH6 by default, dual-core; STM32H745ZIT6 as the explicit H745 profile)
 PROJECT: HYDRA-UMC
 AUTHOR: JuanenRac (Electro Hobby 3D) - electrohobby3d@gmail.com
 LICENSE: This document is licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
          Firmware source is GPL-3.0-or-later; hardware design files are CERN-OHL-S v2 - see the repo README.
-MCU: STM32H745ZIT6 (2MB flash: 1MB Bank 1/CM7 + 1MB Bank 2/CM4, each 128KB
-     bootloader sector / 128KB metadata sector / 384KB main / 384KB backup -
-     see src/mcu_stm32h757/README.md). CM4 owns SPI1 (to the CM5) and
-     FDCAN1 ("STACK A", up to 8 Robot Controller Boards); CM7 owns neither -
-     it's reached only through the CM7<->CM4 IPC mailbox (section 2 below).
-     This is the explicit H745 profile (-DHYDRA_PLATFORM_H745). On the default H757
-     platform it is the other way round: the CM7 owns the host link (SPI3), FDCAN1
-     and I2C4 and is the gateway, and the CM4 is the backend that the CM7 reaches
-     through the same mailbox (src/mcu_stm32h757/Common/boot_roles.h, ipc_link.h).
+MCU: STM32H757XIH6 (default platform, -DHYDRA_PLATFORM_H757; 2MB flash: 1MB
+     Bank 1/CM7 + 1MB Bank 2/CM4, each 128KB bootloader sector / 128KB
+     metadata sector / 384KB main / 384KB backup - see
+     src/mcu_stm32h757/README.md and docs/H757_MEMORY_MAP.md). The CM7 owns
+     the host link (SPI3: SCK PB3, MISO PB4, MOSI PB5, NSS PA15; the board is
+     the SPI MASTER towards the Jetson, docs/H757_HOST_LINK_TRANSPORT.md),
+     FDCAN1 ("STACK A", up to 8 Robot Controller Boards; PB8 RX, PB9 TX) and
+     I2C4 (PD12/PD13) and is the gateway; the CM4 is the backend that the CM7
+     reaches through the CM7<->CM4 IPC mailbox (section 2 below;
+     src/mcu_stm32h757/Common/boot_roles.h, ipc_link.h).
+     The explicit H745 profile (-DHYDRA_PLATFORM_H745, STM32H745ZIT6) is the
+     other way round: the CM4 owns SPI1 (slave, to the CM5) and FDCAN1
+     (PD0 RX, PD1 TX); the CM7 owns neither - it is reached only through the
+     mailbox. Sections 1 and 3 are written for that profile.
 =============================================================================
 
 STATUS: sections 1-3 (SPI1 frame format, IPC mailbox frame format, the 3-way
@@ -35,6 +40,9 @@ reached - this document is organized by transport, not by a single ID list.
 1. SPI1 - CM4 <-> CM5 (the only externally-reachable point of the whole
    4-tier chain, docs/architecture.md section 1)
 -----------------------------------------------------------------------------
+(H745 profile. On the H757 the link is SPI3 owned by the CM7, with the board as
+master and a READY line from the host: CM7/HostLinkSpi3.c and
+docs/H757_HOST_LINK_TRANSPORT.md; the frame below is the same.)
 Physical: SPI1, up to 50 MHz, CM4 in SLAVE mode, `HYDRA_DATA_READY` GPIO
 handshake (README.md section 10) - the SAME physical link this chip's own
 telemetry protocol already uses in normal (non-OTA) operation; CAN-OTA mode
@@ -138,8 +146,11 @@ list: HSEM).
    initiating; see docs/CANBUS_STM32G474.md for the full command table
    from a Robot Controller Board's own perspective as the one ANSWERING)
 -----------------------------------------------------------------------------
-Physical: FDCAN1, PD0(RX)/PD1(TX) - docs/PINOUT_STM32H745_KINEMATIC_
-BRAIN.md section 2. Classic-CAN-frame-only (no BRS, no FD payloads beyond
+Physical: FDCAN1, PD0(RX)/PD1(TX) on the H745 profile - docs/
+PINOUT_STM32H745_KINEMATIC_BRAIN.md section 2; PB8(RX)/PB9(TX) on the H757,
+started by the CM7 (CM7/Fdcan1Start.c, the stack-bus stage of
+CM7/Cm7Bringup.c) and bound to the gateway by CM7/GatewayCm7.c, with the
+master of the bus being the CM7 there instead of the CM4. Classic-CAN-frame-only (no BRS, no FD payloads beyond
 8 bytes) - same constraint every bootloader in this project shares, so the
 SAME command byte layouts apply regardless of which chip sent them.
 

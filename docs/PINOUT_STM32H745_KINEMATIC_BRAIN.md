@@ -1,6 +1,16 @@
 # PINOUT_STM32H745_KINEMATIC_BRAIN
 
-> **Legacy.** This file describes the previous design of the board (STM32H745ZIT6 in LQFP-144, Compute Module 5 carrier). The board is now an STM32H757 (XIH6, TFBGA240) with an NVIDIA Jetson Orin NX 16 GB; a document for it does not exist yet. The file keeps its name until the rename of the firmware sources.
+> **Legacy below the table.** The numbered sections of this file describe the previous design of the board (STM32H745ZIT6 in LQFP-144, Compute Module 5 carrier). The board is now an STM32H757 (XIH6, TFBGA240) with an NVIDIA Jetson Orin NX 16 GB; no complete pinout document of it exists yet (the net list of the board is not in the repository). The pins that the H757 firmware sources set up today are in the table right below, read from the sources; they are the candidates of the CubeMX project and have not been checked on a board. The file keeps its name H745 because the build target and the paths that cite it do.
+>
+> | Function on the H757 | Pins | Source |
+> |---|---|---|
+> | Host link, SPI3 (board as master), AF6 and AF7 | SCK PB3, MISO PB4, MOSI PB5, NSS PA15 (software) | `CM7/HostLinkSpi3.c` |
+> | Stack bus, FDCAN1, AF9 | RX PB8, TX PB9 | `CM7/Cm7Bringup.c` (stack-bus stage) |
+> | F-RAM, I2C4, AF4 | PD12, PD13 | `CM7/FramI2c4.c` |
+> | I2C1, I2C2, I2C3 (AF4) | PB6/PB7, PH4/PH5, PA8/PC9 | `CM7/I2cBuses.c` |
+> | SPI6 towards the TMC5160 cards, AF5 | MISO PG12, SCK PG13, MOSI PG14; strobe PG3; card selects PE5, PE6 | `CM7/TmcCardSpi6.c` |
+> | USB host, full speed, AF10 | DM/DP PA11, PA12; VBUS sense PA9 | `CM7/UsbHostFs.c` |
+> | Analog outputs, DAC1 | PA4, PA5 (analog mode, 0 V at start-up) | `CM7/DacOut.c` |
 
 ```text
 ================================================================================
