@@ -550,6 +550,43 @@ static void test_a_stop_during_a_release_cancels_it(void)
     CHECK(emit.brain.release_state == ESTOP_RELEASE_NONE && emit.brain.tripped && !emit.permit, "the line going low cancels it");
 }
 
+static void test_a_stop_the_cm7_is_asked_for_goes_out_in_the_same_step(void)
+{
+    bring_up();
+    const unsigned before = nsent;
+    EstopEmit_RequestTrip(&emit, t, ESTOP_REASON_OPERATOR);
+    CHECK(emit.brain.tripped && emit.counters.requested_trips == 1u, "the stack is stopped at once and the request counted");
+    CHECK(count_since(before, ESTOP_KIND_TRIP, -1) == 0, "nothing is put on the bus by the request itself");
+    run(1);
+    CHECK(count_since(before, ESTOP_KIND_TRIP, ESTOP_REASON_OPERATOR) >= 1, "the TRIP with the reason of the operator leaves in the next step, with no poll of the CM4 in the way");
+    run(30);
+    CHECK(source.tripped && source.reason == ESTOP_REASON_OPERATOR, "the CM4 learns it from the next query and takes the stop too");
+    CHECK(emit.brain.tripped && !emit.permit, "the stack stays stopped, and now the CM4 and the line say so too");
+    run(200);
+    CHECK(emit.brain.tripped, "and it stays stopped");
+}
+
+static void test_a_requested_stop_with_an_unknown_reason_is_unspecified(void)
+{
+    bring_up();
+    const unsigned before = nsent;
+    EstopEmit_RequestTrip(&emit, t, 0x55u);
+    run(1);
+    CHECK(count_since(before, ESTOP_KIND_TRIP, ESTOP_REASON_UNSPECIFIED) >= 1 && count_since(before, ESTOP_KIND_TRIP, 0x55) == 0, "a reason that is not known goes out as unspecified: a stop is never refused");
+}
+
+static void test_a_requested_stop_cancels_a_release_that_is_going_on(void)
+{
+    setup();
+    ack_slots = 0;
+    run(30);
+    CHECK(EstopSource_RequestRelease(&source, 0x01), "ask");
+    run(40);
+    CHECK(emit.brain.release_state == ESTOP_RELEASE_PENDING, "going on");
+    EstopEmit_RequestTrip(&emit, t, ESTOP_REASON_OPERATOR);
+    CHECK(emit.brain.release_state == ESTOP_RELEASE_NONE && emit.brain.tripped, "the stop of the display cancels the release");
+}
+
 static void test_frames_that_cannot_be_sent(void)
 {
     bring_up();
@@ -592,6 +629,9 @@ int main(void)
     test_commands_of_the_host();
     test_a_release_that_no_board_confirms_is_not_repeated();
     test_a_stop_during_a_release_cancels_it();
+    test_a_stop_the_cm7_is_asked_for_goes_out_in_the_same_step();
+    test_a_requested_stop_with_an_unknown_reason_is_unspecified();
+    test_a_requested_stop_cancels_a_release_that_is_going_on();
     test_frames_that_cannot_be_sent();
     test_what_the_brain_hears_on_the_bus();
     if (failures) {

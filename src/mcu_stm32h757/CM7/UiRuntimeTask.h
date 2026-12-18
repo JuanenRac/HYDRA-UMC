@@ -15,6 +15,9 @@
  *                           the PIN. It is made to be called from the touch interrupt or from a task above the interface.
  *   UiRuntimeTask_TakeStop  the other side of the request: the stack task (the one that sends the frames of the stop, period 1 ms) asks for it every pass and, when it gets 1, puts the
  *                           stop frame on the bus with the reason. Nothing here waits, allocates or loops.
+ *   UiRuntimeTask_PumpStop  that stack side as a function: it takes the request and hands it to the stop sink of the configuration (on the board, EstopEmit_RequestTrip of
+ *                           Common/estop_link.h), keeping it until the sink takes it. The task that calls it every pass before the step of the emitter is not written yet (the pin of the
+ *                           line and the receive filter of docs/ESTOP_CAN.md are open), so the main of the CM7 does not call it.
  * FAIL CLOSED: if the interface does not start, or stops being fed, nothing of the machine changes: the physical stop input, the stack bus and the other tasks do not depend on this
  * unit. OFF by default: with HYDRA_UI_RUNTIME_CM7 0 (as it ships) UiRuntimeTask.c compiles to an empty unit and nothing in main of the CM7 calls it. Not run on a board: the touch to
  * stop-frame time on a logic analyser is the check that remains (bench row 53 of docs/BENCH_TESTS.md).
@@ -73,6 +76,8 @@ typedef struct {
     void (*save_setting)(void *ctx, uint8_t key, uint8_t value);
     void *port_ctx;
     void (*kick)(void);                                      /* the watchdog refresh at the end of a pass (may be NULL) */
+    int (*stop_sink)(void *ctx, uint8_t reason, uint32_t now_ms); /* where UiRuntimeTask_PumpStop hands a stop request: 1 when it was taken, 0 when it was not (it is offered again on the next pass); NULL: nowhere, the request is kept */
+    void *stop_ctx;
 } UiRuntimeTaskConfig;
 
 /* Fills the configuration with the starting values: the default configuration of the view-model and no optional piece. */
@@ -91,6 +96,19 @@ void UiRuntimeTask_TouchPoint(int x, int y, int pressed);
 
 /* 1 and the reason when a stop request is waiting (it is cleared); 0 otherwise. */
 int UiRuntimeTask_TakeStop(uint8_t *reason);
+
+/* One pass of the stack side of the stop: call it every pass (1 ms) of the task that runs the stop emitter, just before the step of the emitter. It takes the request that the touch
+ * left (UiRuntimeTask_TakeStop) and offers it, with its reason, to the stop sink of the configuration, which latches the stop frame to go out in that same pass. A request that the sink does
+ * not take (or that has no sink) is HELD with its reason and offered again on every pass: it is never dropped, never waits and never loops. 1 when a stop was taken by the sink in this
+ * pass; 0 otherwise (also when the task does not run). */
+int UiRuntimeTask_PumpStop(uint32_t now_ms);
+
+/* 1 while a request was taken from the touch and the sink has not taken it yet. */
+int UiRuntimeTask_StopHeld(void);
+
+/* How many requests the sink took, and how many offers it refused (or that had no sink), since the start. */
+uint32_t UiRuntimeTask_StopDelivered(void);
+uint32_t UiRuntimeTask_StopRefused(void);
 
 /* 1 once UiRuntimeTask_Init returned URT_OK. */
 int UiRuntimeTask_Running(void);

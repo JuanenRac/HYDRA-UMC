@@ -210,6 +210,8 @@ int main(void)
 #if HYDRA_CM7_BRINGUP && HYDRA_FRAM_I2C4_CM7
     ui.fram_bus = Cm7Bringup_FramBus(); /* NULL when the stage did not work: then no PIN is accepted */
 #endif
+    /* ui.stop_sink stays NULL: the task of the CM7 that runs the stop emitter (Common/estop_link.h) and would call UiRuntimeTask_PumpStop every pass is not written yet (docs/ESTOP_CAN.md), so a
+     * request of the STOP button is kept, never sent from here. The physical stop input does not depend on it. */
     g_ui_runtime_status = (int)UiRuntimeTask_Init(&ui);
     if (g_ui_runtime_status == (int)URT_OK) xTaskCreate(vUiRuntimeTask, "ui_runtime", URT_TASK_STACK_FACTOR * configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + URT_TASK_PRIORITY, NULL);
   }
