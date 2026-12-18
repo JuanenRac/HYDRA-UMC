@@ -38,6 +38,7 @@ class GatewayCm7Guards(unittest.TestCase):
         header = read(CM7 / "GatewayCm7.h")
         link = hl.load_config()
         self.assertEqual(define(header, "GWCM7_STACK_TIMEOUT_MS"), gc.load_config()["timeout_ms"])
+        self.assertEqual(define(header, "GWCM7_FIELD_TIMEOUT_MS"), gc.load_config()["field_timeout_ms"])
         for name, key in (
             ("GWCM7_HOST_IDLE_INTERVAL_MS", "idle_interval_ms"),
             ("GWCM7_HOST_MIN_GAP_MS", "min_gap_ms"),
@@ -73,6 +74,8 @@ class GatewayCm7Guards(unittest.TestCase):
         self.assertIn('HostTest("gateway_cm7"', host)
         self.assertIn('"test_gateway_cm7"', build)
         self.assertIn("/src/mcu_stm32h757/CM7/GatewayCm7.c", build)
+        self.assertIn('HostTest("gateway_cm7", "tests/test_gateway_cm7.c"', host)
+        self.assertIn("-DHYDRA_GATEWAY_FDCAN2=1", build)
         floors = json.loads(read(ROOT / "tools/host_coverage_floor.json"))["modules"]
         self.assertEqual(floors["src/mcu_stm32h757/CM7/GatewayCm7.c"], 100)
 

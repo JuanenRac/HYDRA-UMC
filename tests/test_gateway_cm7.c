@@ -8,11 +8,11 @@
  * receive queue) and the mailbox of the hardware semaphores (a backend that answers, stays silent or damages its answer). Cases: the refusal of a configuration that cannot work
  * (nothing is started), the start order (the stack tier is bound before SPI3 starts), a request of each tier and the answer that the next transaction carries, a stack with no
  * bus or no answer, a backend that stays silent (STATUS_ERROR, never silence), the frames of the host that are not run (damaged, unsealed, repeated, unknown tier), a failing
- * peripheral and an initialisation that is run again. Evidence: simulator.
+ * peripheral and an initialisation that is run again; and the field tier (FDCAN2): its refusals, its order of start, a request and its answer, the stop identifiers that never leave. Evidence: simulator.
  *
- *   cc -std=c11 -Wall -Wextra -DHYDRA_PLATFORM_H757 -DHYDRA_GATEWAY_CM7=1 -DHYDRA_HOST_LINK_MASTER=1 -DHYDRA_GATEWAY_FDCAN1=1 -Itests/stubs/h7gateway -Isrc/mcu_stm32h757/CM7 \
+ *   cc -std=c11 -Wall -Wextra -DHYDRA_PLATFORM_H757 -DHYDRA_GATEWAY_CM7=1 -DHYDRA_HOST_LINK_MASTER=1 -DHYDRA_GATEWAY_FDCAN1=1 -DHYDRA_GATEWAY_FDCAN2=1 -Itests/stubs/h7gateway -Isrc/mcu_stm32h757/CM7 \
  *      -Isrc/mcu_stm32h757/CM4/boot -Isrc/mcu_stm32h757/Common -o test_gateway_cm7 tests/test_gateway_cm7.c src/mcu_stm32h757/CM7/GatewayCm7.c \
- *      src/mcu_stm32h757/CM7/HostLinkSpi3.c src/mcu_stm32h757/CM7/GatewayFdcan1.c
+ *      src/mcu_stm32h757/CM7/HostLinkSpi3.c src/mcu_stm32h757/CM7/GatewayFdcan1.c src/mcu_stm32h757/CM7/GatewayFdcan2.c
  */
 #include <stdio.h>
 #include <string.h>
@@ -21,8 +21,8 @@
 #include "HostLinkSpi3.h"
 #include "gateway_self.h"
 
-#if !HYDRA_GATEWAY_CM7
-#error "this test is for the gateway task with its switch on: build it with -DHYDRA_GATEWAY_CM7=1 -DHYDRA_HOST_LINK_MASTER=1 -DHYDRA_GATEWAY_FDCAN1=1"
+#if !HYDRA_GATEWAY_CM7 || !HYDRA_GATEWAY_FDCAN2
+#error "this test is for the gateway task with its switches on: build it with -DHYDRA_GATEWAY_CM7=1 -DHYDRA_HOST_LINK_MASTER=1 -DHYDRA_GATEWAY_FDCAN1=1 -DHYDRA_GATEWAY_FDCAN2=1"
 #endif
 
 static int failures = 0;
@@ -35,13 +35,13 @@ SPI_TypeDef stub_spi3;
 
 static unsigned clock_seen[3];
 static unsigned gpio_inits, spi_inits, spi_transfers, spi_aborts;
-static unsigned stack_bound_before_spi;
+static unsigned stack_bound_before_spi, field_bound_before_spi;
 static int spi_init_fails, spi_transfer_fails;
 static SPI_InitTypeDef spi_init_seen;
 static SPI_TypeDef *spi_instance_seen;
 static uint8_t spi_tx[16][HOST_LINK_FRAME_BYTES];
 static uint8_t spi_next_rx[HOST_LINK_FRAME_BYTES];
-static unsigned fdcan_adds;
+static unsigned fdcan_adds, field_adds;
 
 void stub_clock_enable(int which)
 {
@@ -55,6 +55,7 @@ HAL_StatusTypeDef HAL_SPI_Init(SPI_HandleTypeDef *hspi)
     spi_instance_seen = hspi->Instance;
     spi_init_seen = hspi->Init;
     stack_bound_before_spi = fdcan_adds == 0u && GatewayCm7_StackBound() ? 1u : 0u;
+    field_bound_before_spi = field_adds == 0u && GatewayCm7_FieldBound() ? 1u : 0u;
     return spi_init_fails ? HAL_ERROR : HAL_OK;
 }
 HAL_StatusTypeDef HAL_SPI_TransmitReceive(SPI_HandleTypeDef *hspi, uint8_t *tx, uint8_t *rx, uint16_t size, uint32_t timeout)
@@ -77,22 +78,37 @@ static uint8_t can_tx_data[8];
 static CanRx can_rx[4];
 static unsigned can_rx_count, can_rx_read;
 static unsigned kicks;
+/* FDCAN2, the field bus: its own handle, its own transmit record and receive queue */
+static FDCAN_HandleTypeDef *field_handle;
+static FDCAN_TxHeaderTypeDef field_tx_seen;
+static uint8_t field_tx_data[8];
+static CanRx field_rx[4];
+static unsigned field_rx_count, field_rx_read;
 
 uint32_t HAL_GetTick(void) { return tick++; }
 uint32_t HAL_FDCAN_GetTxFifoFreeLevel(FDCAN_HandleTypeDef *h) { (void)h; return 3u; }
 HAL_StatusTypeDef HAL_FDCAN_AddMessageToTxFifoQ(FDCAN_HandleTypeDef *h, FDCAN_TxHeaderTypeDef *header, uint8_t *data)
 {
-    (void)h;
+    if (h == field_handle) {
+        field_adds++;
+        field_tx_seen = *header;
+        memcpy(field_tx_data, data, 8);
+        return HAL_OK;
+    }
     fdcan_adds++;
     can_tx_seen = *header;
     memcpy(can_tx_data, data, 8);
     return HAL_OK;
 }
-uint32_t HAL_FDCAN_GetRxFifoFillLevel(FDCAN_HandleTypeDef *h, uint32_t fifo) { (void)h; return fifo == FDCAN_RX_FIFO0 ? (can_rx_count - can_rx_read) : 0u; }
+uint32_t HAL_FDCAN_GetRxFifoFillLevel(FDCAN_HandleTypeDef *h, uint32_t fifo)
+{
+    if (fifo != FDCAN_RX_FIFO0) return 0u;
+    return h == field_handle ? (field_rx_count - field_rx_read) : (can_rx_count - can_rx_read);
+}
 HAL_StatusTypeDef HAL_FDCAN_GetRxMessage(FDCAN_HandleTypeDef *h, uint32_t fifo, FDCAN_RxHeaderTypeDef *header, uint8_t *data)
 {
-    (void)h; (void)fifo;
-    const CanRx *r = &can_rx[can_rx_read++];
+    (void)fifo;
+    const CanRx *r = h == field_handle ? &field_rx[field_rx_read++] : &can_rx[can_rx_read++];
     memset(header, 0, sizeof *header);
     header->Identifier = r->id;
     header->IdType = FDCAN_STANDARD_ID;
@@ -107,6 +123,14 @@ static void can_reply(uint32_t id, uint8_t first)
     CanRx *r = &can_rx[can_rx_count++];
     r->id = id;
     r->dlc = 2u;
+    for (unsigned i = 0; i < 8u; i++) r->data[i] = (uint8_t)(first + i);
+}
+
+static void field_reply(uint32_t id, uint8_t first)
+{
+    CanRx *r = &field_rx[field_rx_count++];
+    r->id = id;
+    r->dlc = 3u;
     for (unsigned i = 0; i < 8u; i++) r->data[i] = (uint8_t)(first + i);
 }
 
@@ -195,7 +219,8 @@ static void reset(void)
     memset(clock_seen, 0, sizeof clock_seen);
     gpio_inits = spi_inits = spi_transfers = spi_aborts = 0u;
     spi_init_fails = spi_transfer_fails = 0;
-    fdcan_adds = 0u;
+    fdcan_adds = field_adds = 0u;
+    field_rx_count = field_rx_read = 0u;
     can_rx_count = can_rx_read = 0u;
     kicks = 0u;
     tick = 0u;
@@ -366,6 +391,58 @@ int main(void)
     host_idle();
     (void)step();
     CHECK(last_tx()[2] == HOST_LINK_IDLE_TYPE, "no counters callback: no answer");
+
+    /* the field tier (FDCAN2, the tool head): defaults, refusals, order of the start, a request that goes out and its answer, the stop identifiers that never leave */
+    reset();
+    FDCAN_GlobalTypeDef field_instance = {2};
+    FDCAN_HandleTypeDef field_bus = {&field_instance};
+    field_handle = &field_bus;
+    cfg = make(&bus);
+    CHECK(cfg.field_bus == NULL && cfg.field_timeout_ms == 200u, "the field bus is not given by default and its time-out is the one of the file");
+    CHECK(GatewayCm7_Init(&cfg) == GWCM7_OK && GatewayCm7_FieldBound() == 0, "without a field bus the gateway runs and the tier is not bound");
+    host_frame(GW_TARGET_FIELD, 1u, 0x23u, 1u, &seven);
+    (void)step();
+    CHECK(GatewayCm7_Gateway()->counters.to_field == 0u && field_adds == 0u, "tier 3 with no bus is dispatched to nothing");
+
+    reset();
+    cfg = make(&bus);
+    cfg.field_bus = &field_bus;
+    cfg.field_timeout_ms = 0u;
+    CHECK(GatewayCm7_Init(&cfg) == GWCM7_E_FIELD && GatewayCm7_Running() == 0 && spi_inits == 0u && GatewayCm7_FieldBound() == 0, "a field time-out of 0 refuses the field tier and does not start SPI3");
+    cfg.field_timeout_ms = 1001u;
+    CHECK(GatewayCm7_Init(&cfg) == GWCM7_E_FIELD, "a field time-out over 1000 is refused");
+
+    reset();
+    cfg = make(&bus);
+    cfg.field_bus = &field_bus;
+    CHECK(GatewayCm7_Init(&cfg) == GWCM7_OK && GatewayCm7_FieldBound() == 1 && GatewayCm7_StackBound() == 1, "a start with both buses");
+    CHECK(field_bound_before_spi == 1u, "the field tier was bound before SPI3 started");
+    host_frame(GW_TARGET_FIELD, 1u, 0x23u, 1u, &seven);
+    field_reply(0x125UL, 0x50u);
+    (void)step();
+    CHECK(field_adds == 1u && field_tx_seen.Identifier == 0x123UL && field_tx_data[0] == 0x77u && field_tx_seen.DataLength == 1u && fdcan_adds == 0u, "the request went to FDCAN2 on slot << 8 | type and not to FDCAN1");
+    CHECK(GatewayCm7_Gateway()->counters.to_field == 1u && GatewayCm7_Gateway()->counters.field_errors == 0u && kicks > 0u, "counted as an answered field request, watchdog kicked while waiting");
+    host_idle();
+    (void)step();
+    CHECK(last_tx()[0] == GW_TARGET_FIELD && last_tx()[1] == 1u && last_tx()[2] == 0x25u && last_tx()[3] == 3u && last_tx()[4] == 0x50u, "the answer of the tool head went back to the host");
+
+    /* the stop identifiers never leave through the gateway: STATUS_ERROR and nothing on the bus */
+    host_frame(GW_TARGET_FIELD, 0u, 0x01u, 8u, &seven);
+    (void)step();
+    host_idle();
+    (void)step();
+    CHECK(field_adds == 1u && last_tx()[0] == GW_TARGET_FIELD && last_tx()[2] == GW_FRAME_STATUS && last_tx()[4] == GW_STATUS_ERROR, "0x001 is refused with STATUS_ERROR");
+    host_frame(GW_TARGET_FIELD, 0u, 0x02u, 8u, &seven);
+    (void)step();
+    CHECK(field_adds == 1u, "0x002 is not put on the bus either");
+
+    /* a silent tool head: STATUS_ERROR with the slot, never silence */
+    host_frame(GW_TARGET_FIELD, 2u, 0x30u, 0u, NULL);
+    (void)step();
+    host_idle();
+    (void)step();
+    CHECK(field_adds == 2u && last_tx()[0] == GW_TARGET_FIELD && last_tx()[1] == 2u && last_tx()[2] == GW_FRAME_STATUS && last_tx()[4] == GW_STATUS_ERROR && GatewayCm7_Gateway()->counters.field_errors == 3u, "a silent tool head gives STATUS_ERROR");
+    field_handle = NULL;
 
     if (failures == 0) printf("gateway_cm7 host logic tests passed\n");
     return failures == 0 ? 0 : 1;

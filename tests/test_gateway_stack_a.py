@@ -88,7 +88,7 @@ class BindingGuards(unittest.TestCase):
 
 class ConfigTests(unittest.TestCase):
     def test_the_file_is_valid(self):
-        self.assertEqual(gc.load_config(), {"timeout_ms": 200})
+        self.assertEqual(gc.load_config(), {"timeout_ms": 200, "field_timeout_ms": 200})
 
     def test_values_out_of_range_are_refused(self):
         base = (ROOT / "config/gateway.cfg").read_text(encoding="utf-8")

@@ -57,7 +57,8 @@ class StageSwitches(unittest.TestCase):
         source = read(CM7 / "Cm7Bringup.c")
         indexes = [int(re.search(rf"#define CM7B_STAGE_{name} (\d+)u", header).group(1)) for _s, _u, name in STAGES]
         self.assertEqual(indexes, list(range(4, 12)))
-        self.assertIn("#define CM7B_STAGE_COUNT 12u", header)
+        self.assertIn("#define CM7B_STAGE_FIELD_BUS 12u", header)  # the stage of the field bus is last, so the numbers above do not move
+        self.assertIn("#define CM7B_STAGE_COUNT 13u", header)
         for switch, _unit, name in STAGES:
             self.assertRegex(source, rf"#if {switch}\s+stages\[CM7B_STAGE_{name}\]\.run = \w+;\s+#endif", name)
             self.assertIn(f"stages[CM7B_STAGE_{name}].required = 0u;", source, name)
