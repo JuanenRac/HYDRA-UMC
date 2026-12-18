@@ -16,8 +16,8 @@
  *   UiRuntimeTask_TakeStop  the other side of the request: the stack task (the one that sends the frames of the stop, period 1 ms) asks for it every pass and, when it gets 1, puts the
  *                           stop frame on the bus with the reason. Nothing here waits, allocates or loops.
  *   UiRuntimeTask_PumpStop  that stack side as a function: it takes the request and hands it to the stop sink of the configuration (on the board, EstopEmit_RequestTrip of
- *                           Common/estop_link.h), keeping it until the sink takes it. The task that calls it every pass before the step of the emitter is not written yet (the pin of the
- *                           line and the receive filter of docs/ESTOP_CAN.md are open), so the main of the CM7 does not call it.
+ *                           Common/estop_link.h), keeping it until the sink takes it. The task of the stop emitter (EstopCm7.h) calls it every step and is the sink; in a build without
+ *                           it (HYDRA_ESTOP_CM7 0) nothing calls it and the request is kept.
  * FAIL CLOSED: if the interface does not start, or stops being fed, nothing of the machine changes: the physical stop input, the stack bus and the other tasks do not depend on this
  * unit. OFF by default: with HYDRA_UI_RUNTIME_CM7 0 (as it ships) UiRuntimeTask.c compiles to an empty unit and nothing in main of the CM7 calls it. Not run on a board: the touch to
  * stop-frame time on a logic analyser is the check that remains (bench row 53 of docs/BENCH_TESTS.md).
@@ -78,7 +78,14 @@ typedef struct {
     void (*kick)(void);                                      /* the watchdog refresh at the end of a pass (may be NULL) */
     int (*stop_sink)(void *ctx, uint8_t reason, uint32_t now_ms); /* where UiRuntimeTask_PumpStop hands a stop request: 1 when it was taken, 0 when it was not (it is offered again on the next pass); NULL: nowhere, the request is kept */
     void *stop_ctx;
+    const uint8_t *pin_order_key;                            /* the 32 bytes the board was given to check the order that resets the PIN; NULL (as it ships): no order is asked for */
+    uint32_t pin_order_period_ms;                            /* how often it asks, and how many times it sends the result (config/pin_order.cfg) */
+    uint32_t pin_order_attempts;
 } UiRuntimeTaskConfig;
+
+/* the starting values of config/pin_order.cfg (tests/test_ui_runtime_task.py keeps them equal to the file) */
+#define URT_PIN_ORDER_PERIOD_MS 1000u
+#define URT_PIN_ORDER_ATTEMPTS 3u
 
 /* Fills the configuration with the starting values: the default configuration of the view-model and no optional piece. */
 void UiRuntimeTask_Defaults(UiRuntimeTaskConfig *cfg, uint32_t (*now_ms)(void), uint8_t *picture, uint32_t picture_capacity);

@@ -581,6 +581,17 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "estop_cm7 host logic tests passed",
+            "host_tests_estop_cm7",
+            "test_estop_cm7",
+            ["tests/stubs/h7estop", "src/mcu_stm32h757/CM7", H757_COMMON, CM4],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_ESTOP_CM7=1", "-DHYDRA_ESTOP_LINE_CM7_PORT=GPIOK", "-DHYDRA_ESTOP_LINE_CM7_PIN=GPIO_PIN_0",
+             "-DHYDRA_ESTOP_LINE_CM7_CLOCK_ENABLE=stub_line_clock_enable()"],
+            sources=("src/mcu_stm32h757/CM7/EstopCm7.c",),
+        )
+    )
+    cases.append(
+        _t(
             "usb_host_plan host logic tests passed",
             "host_tests_usb_host_plan",
             "test_usb_host_plan",
@@ -1863,6 +1874,24 @@ class Stage2:
             r.ok("CM7 task of the interface (runtime, PIN store, stop request and its stack side) compiles for the H757 platform")
         else:
             r.fail("CM7 task of the interface (runtime, PIN store, stop request and its stack side) does NOT compile for the H757 platform - see errors above")
+            failed = True
+        estop_obj = f"{h7}/cm7_estop_h757_check_obj"
+        self.makedirs(estop_obj)
+        estop_switches = [
+            "-DHYDRA_PLATFORM_H757", "-DHYDRA_ESTOP_CM7=1", "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_FDCAN1_START=1", "-DHYDRA_GATEWAY_CM7=1", "-DHYDRA_HOST_LINK_MASTER=1",
+            "-DHYDRA_GATEWAY_FDCAN1=1", "-DHYDRA_UI_RUNTIME_CM7=1", "-DHYDRA_ESTOP_LINE_CM7_PORT=GPIOK", "-DHYDRA_ESTOP_LINE_CM7_PIN=GPIO_PIN_0",
+            "-DHYDRA_ESTOP_LINE_CM7_CLOCK_ENABLE=__HAL_RCC_GPIOK_CLK_ENABLE()",
+        ]
+        estop_inc = [f"-I{root}/src/mcu_stm32h757/CM7", f"-I{root}/src/mcu_stm32h757/CM4", f"-I{root}/src/mcu_stm32h757/CM4/boot", f"-I{root}/src/ui_h757/core", *self.common_inc]
+        estop_failed = False
+        for unit in ("EstopCm7.c", "STM32H757XI_CM7_main.c", "Cm7Bringup.c", "GatewayFdcan1.c", "GatewayCm7.c"):
+            flags = self.cflags_cm7_app if unit.endswith("main.c") else self.cflags_cm7
+            if self.gcc(flags, *estop_switches, *estop_inc, "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/{unit}", "-o", f"{estop_obj}/{unit[:-2]}.o") != 0:
+                estop_failed = True
+        if not estop_failed:
+            r.ok("CM7 stop emitter, with the main, the stack-bus stage and the gateway that share it, compiles for the H757 platform (src/mcu_stm32h757/CM7/EstopCm7.c)")
+        else:
+            r.fail("CM7 stop emitter or a unit that shares it does NOT compile for the H757 platform - see errors above")
             failed = True
         fb_obj = f"{h7}/cm7_field_bus_stage_h757_check_obj"
         self.makedirs(fb_obj)

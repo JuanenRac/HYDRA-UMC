@@ -7,6 +7,10 @@
  * ========================================================================== */
 #include "Cm7Bringup.h"
 
+#ifndef HYDRA_ESTOP_CM7
+#define HYDRA_ESTOP_CM7 0 /* 1: the CM7 runs the stop emitter (EstopCm7.h) */
+#endif
+
 #if HYDRA_CM7_BRINGUP
 
 #include "RccCm7.h"
@@ -53,6 +57,9 @@ static int Cm7Bringup_StackBusRun(void *ctx)
     FdcanPlan_Defaults(&config);
     const int made = FdcanPlan_Make(&config, &plan);
     if (made != FDCP_OK) return CM7B_ERR_STACK_PLAN | made; /* no plan: no pin and no clock is touched */
+#if HYDRA_ESTOP_CM7
+    FdcanPlan_AddStopReceive(&plan); /* the frames of the stop go to RX FIFO1, which the stop emitter reads */
+#endif
     __HAL_RCC_GPIOB_CLK_ENABLE();
     __HAL_RCC_FDCAN_CLK_ENABLE();
     GPIO_InitTypeDef pins = {0};
@@ -94,6 +101,9 @@ static int Cm7Bringup_FieldBusRun(void *ctx)
     FdcpPlan plan;
     FdcanPlan_Defaults(&config);
     int made = FdcanPlan_Make(&config, &first);
+#if HYDRA_ESTOP_CM7
+    if (made == FDCP_OK) FdcanPlan_AddStopReceive(&first); /* the field bus is placed after what the stack bus really uses of the message RAM */
+#endif
     if (made == FDCP_OK) made = FdcanPlan_MakeField(&config, CM7B_FIELD_FILTER_ID, CM7B_FIELD_FILTER_MASK, &first, &plan);
     if (made != FDCP_OK) return CM7B_ERR_FIELD_PLAN | made;
     __HAL_RCC_GPIOB_CLK_ENABLE();

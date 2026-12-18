@@ -24,7 +24,7 @@ typedef struct {
     uint32_t NominalPrescaler, NominalSyncJumpWidth, NominalTimeSeg1, NominalTimeSeg2;
     uint32_t DataPrescaler, DataSyncJumpWidth, DataTimeSeg1, DataTimeSeg2;
     uint32_t StdFiltersNbr, ExtFiltersNbr, MessageRAMOffset;
-    uint32_t RxFifo0ElmtsNbr, RxFifo0ElmtSize, RxFifo1ElmtsNbr, RxBuffersNbr, TxEventsNbr, TxBuffersNbr, TxFifoQueueElmtsNbr, TxFifoQueueMode, TxElmtSize;
+    uint32_t RxFifo0ElmtsNbr, RxFifo0ElmtSize, RxFifo1ElmtsNbr, RxFifo1ElmtSize, RxBuffersNbr, TxEventsNbr, TxBuffersNbr, TxFifoQueueElmtsNbr, TxFifoQueueMode, TxElmtSize;
 } FDCAN_InitTypeDef;
 
 typedef struct {
@@ -42,6 +42,7 @@ typedef struct { uint32_t TxErrorCnt, RxErrorCnt, RxErrorPassive, ErrorLogging; 
 #define FDCAN_STANDARD_ID 0x00000000U
 #define FDCAN_FILTER_MASK 0x00000002U
 #define FDCAN_FILTER_TO_RXFIFO0 0x00000001U
+#define FDCAN_FILTER_TO_RXFIFO1 0x00000002U
 #define FDCAN_REJECT 0x00000001U
 #define FDCAN_REJECT_REMOTE 0x00000001U
 

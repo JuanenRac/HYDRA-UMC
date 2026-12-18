@@ -64,8 +64,13 @@ typedef struct {
     void *ipc_ctx;
     IpcMailbox_t *mailbox;
     uint8_t cmd_sequence;
+    volatile uint8_t *mailbox_busy; /* NULL (as Gateway_Init leaves it): the mailbox is only the gateway's. Set when the stop emitter shares it: 1 while the gateway uses it */
     GatewayCounters counters;
 } Gateway_t;
+
+/* the two frame types of the question about the stop (ESTOPLINK_CMD_QUERY and ESTOPLINK_CMD_REPLY of estop_link.h): tests/test_estop_cm7.py keeps them equal */
+#define GW_STOP_QUERY_TYPE 0x30u
+#define GW_STOP_REPLY_TYPE 0x31u
 
 /* Returns 0 when a callback or the mailbox is missing. */
 static inline int Gateway_Init(Gateway_t *g, const GatewayOps *ops, void *ctx, const IpcOps *ipc, void *ipc_ctx, IpcMailbox_t *mailbox)
@@ -120,7 +125,16 @@ static inline int Gateway_Dispatch(Gateway_t *g, const uint8_t *request, uint8_t
     if (tier == GW_TARGET_OTHER) {
         g->counters.to_other++;
         IpcMessage answer;
-        if (Ipc_PostCommand(g->ipc, g->ipc_ctx, g->mailbox, &g->cmd_sequence, type, payload, dlc) != IPC_OK || Ipc_WaitResponse(g->ipc, g->ipc_ctx, g->mailbox, &answer) != IPC_OK) {
+        int exchanged = 0;
+        if (g->mailbox_busy == NULL) {
+            exchanged = Ipc_PostCommand(g->ipc, g->ipc_ctx, g->mailbox, &g->cmd_sequence, type, payload, dlc) == IPC_OK && Ipc_WaitResponse(g->ipc, g->ipc_ctx, g->mailbox, &answer) == IPC_OK;
+        } else if (type != GW_STOP_QUERY_TYPE && type != GW_STOP_REPLY_TYPE) { /* the question about the stop is the emitter's: the host cannot ask it */
+            *g->mailbox_busy = 1u;
+            (void)Ipc_TakeResponse(g->ipc, g->ipc_ctx, g->mailbox, &answer); /* a late answer to the emitter is not the answer of this request */
+            exchanged = Ipc_PostCommand(g->ipc, g->ipc_ctx, g->mailbox, &g->cmd_sequence, type, payload, dlc) == IPC_OK && Ipc_WaitResponse(g->ipc, g->ipc_ctx, g->mailbox, &answer) == IPC_OK;
+            *g->mailbox_busy = 0u;
+        }
+        if (!exchanged) {
             g->counters.other_errors++;
             Gateway_PackError(answer12, GW_TARGET_OTHER, 0u);
             return 1;

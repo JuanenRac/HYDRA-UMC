@@ -105,6 +105,7 @@ GatewayCm7Status GatewayCm7_Init(const GatewayCm7Config *cfg)
 #endif
     if (!GatewaySelf_Init(&g_self, cfg->error_counters != NULL ? cfg->error_counters : GatewayCm7_NoCounters, cfg->error_ctx)) return GWCM7_E_ARGS;
     if (!Gateway_Init(&g_gateway, &ops, NULL, cfg->ipc, cfg->ipc_ctx, cfg->mailbox)) return GWCM7_E_ARGS;
+    g_gateway.mailbox_busy = cfg->mailbox_busy;
 
     /* the link starts last: from here on a request of the host reaches the tiers above */
     if (!HostLinkSpi3_Init(&cfg->host, GatewayCm7_Dispatch, NULL)) return GWCM7_E_HOST_LINK;

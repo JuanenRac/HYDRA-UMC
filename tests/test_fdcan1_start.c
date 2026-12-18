@@ -161,8 +161,22 @@ int main(void)
     FdcpPlan bad = plan;
     bad.filter_count = 0u;
     CHECK(Fdcan1Start_Run(&handle, &bad) == FDS_FAULT_ARG, "no filter");
-    bad.filter_count = 3u;
-    CHECK(Fdcan1Start_Run(&handle, &bad) == FDS_FAULT_ARG && call_count == 0u, "three filters: nothing touched");
+    bad.filter_count = FDCP_FILTERS_MAX + 1u;
+    CHECK(Fdcan1Start_Run(&handle, &bad) == FDS_FAULT_ARG && call_count == 0u, "more filters than a plan holds: nothing touched");
+
+    /* the plan of the core that runs the stop emitter: the stop frames go to the second receive FIFO */
+    {
+        FdcpPlan stop;
+        config.estop_filter = 1u;
+        CHECK(FdcanPlan_Make(&config, &stop) == FDCP_OK, "a plan to add the stop receive to");
+        FdcanPlan_AddStopReceive(&stop);
+        reset();
+        CHECK(Fdcan1Start_Run(&handle, &stop) == FDS_OK && strcmp(calls, "IFFFGS") == 0, "three filters");
+        CHECK(init_seen.StdFiltersNbr == 3u && init_seen.RxFifo1ElmtsNbr == FDCP_STOP_RX1_ELEMENTS && init_seen.RxFifo1ElmtSize == FDCAN_DATA_BYTES_8, "the second receive FIFO is allocated");
+        CHECK(filters_seen[0].FilterID1 == FDCP_ESTOP_STATE_ID && filters_seen[0].FilterConfig == FDCAN_FILTER_TO_RXFIFO1, "the stop state of the boards");
+        CHECK(filters_seen[1].FilterID1 == FDCP_ESTOP_ID && filters_seen[1].FilterConfig == FDCAN_FILTER_TO_RXFIFO1, "the stop frame");
+        CHECK(filters_seen[2].FilterID1 == 0x600u && filters_seen[2].FilterConfig == FDCAN_FILTER_TO_RXFIFO0, "the window of the boards stays in the first");
+    }
 
     /* the counters */
     uint8_t tec = 0xEEu, rec = 0xEEu;

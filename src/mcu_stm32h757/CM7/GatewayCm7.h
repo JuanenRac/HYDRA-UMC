@@ -64,6 +64,7 @@ typedef struct {
     int (*error_counters)(void *ctx, uint8_t *tec, uint8_t *rec); /* Fdcan1Start_ErrorCounters on the board; NULL: the query is not answered */
     void *error_ctx;
     void (*kick)(void);             /* the watchdog refresh while a frame waits for the stack (may be NULL) */
+    volatile uint8_t *mailbox_busy; /* shared with the task that sends the stop frames: 1 while the gateway uses the mailbox; NULL (the default) when there is no such task */
 } GatewayCm7Config;
 
 /* Fills the configuration with the starting values above and the given pieces of hardware; the caller may change any field before GatewayCm7_Init. */
