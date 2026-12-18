@@ -30,6 +30,12 @@ static volatile uint8_t g_stop_reason;
 static volatile uint8_t g_stop_pending;
 static volatile uint32_t g_stop_requests;
 
+/* The stack side: the request taken from the touch and not yet taken by the sink. Only the task that calls UiRuntimeTask_PumpStop touches these. */
+static int g_stop_held;
+static uint8_t g_stop_held_reason;
+static uint32_t g_stop_delivered;
+static uint32_t g_stop_refused;
+
 static int UiRuntimeTask_NoFramRead(void *context, uint32_t offset, uint8_t *data, uint32_t length)
 {
     (void)context;
@@ -109,6 +115,10 @@ UiRuntimeTaskStatus UiRuntimeTask_Init(const UiRuntimeTaskConfig *cfg)
     g_stop_found = 0;
     g_stop_pending = 0u;
     g_stop_requests = 0u;
+    g_stop_held = 0;
+    g_stop_held_reason = 0u;
+    g_stop_delivered = 0u;
+    g_stop_refused = 0u;
     if (cfg == NULL || cfg->now_ms == NULL || cfg->picture == NULL || cfg->picture_capacity == 0u) return URT_E_ARGS;
     g_cfg = *cfg;
     if (g_cfg.ui == NULL) g_cfg.ui = &UI_CONFIG_DEFAULT;
@@ -189,6 +199,39 @@ int UiRuntimeTask_TakeStop(uint8_t *reason)
     if (reason != NULL) *reason = g_stop_reason;
     g_stop_pending = 0u;
     return 1;
+}
+
+int UiRuntimeTask_PumpStop(uint32_t now_ms)
+{
+    if (!g_running) return 0;
+    if (!g_stop_held) {
+        uint8_t reason = 0u;
+        if (!UiRuntimeTask_TakeStop(&reason)) return 0;
+        g_stop_held_reason = reason;
+        g_stop_held = 1;
+    }
+    if (g_cfg.stop_sink == NULL || !g_cfg.stop_sink(g_cfg.stop_ctx, g_stop_held_reason, now_ms)) {
+        g_stop_refused++; /* kept: offered again on the next pass */
+        return 0;
+    }
+    g_stop_held = 0;
+    g_stop_delivered++;
+    return 1;
+}
+
+int UiRuntimeTask_StopHeld(void)
+{
+    return g_stop_held;
+}
+
+uint32_t UiRuntimeTask_StopDelivered(void)
+{
+    return g_stop_delivered;
+}
+
+uint32_t UiRuntimeTask_StopRefused(void)
+{
+    return g_stop_refused;
 }
 
 int UiRuntimeTask_Running(void)

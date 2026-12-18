@@ -269,7 +269,7 @@ typedef struct {
 } EstopEmitOps;
 
 typedef struct {
-    uint32_t polls, poll_failures, stale_counter, resyncs, mismatched_line, forced_trips, frames_sent, send_failures, releases_started;
+    uint32_t polls, poll_failures, stale_counter, resyncs, mismatched_line, forced_trips, frames_sent, send_failures, releases_started, requested_trips;
 } EstopEmitCounters;
 
 typedef struct {
@@ -297,6 +297,15 @@ static inline int EstopEmit_Init(EstopEmit_t *e, const EstopEmitOps *ops, void *
     e->next_poll_ms = now_ms;
     EstopBrain_Reset(&e->brain, now_ms); /* power-up is stopped */
     return 1;
+}
+
+/* A stop that the CM7 itself was asked for (the STOP button of the display: UiRuntimeTask_PumpStop hands the request here). It latches the brain at once, so the next EstopEmit_Step puts the TRIP
+ * with this reason on the bus without a poll of the CM4 in the way, and the next query tells the CM4 that the stack is stopped, which takes the stop too. A reason that is not one of the
+ * known ones goes out as UNSPECIFIED: a stop is never refused. Nothing waits, sends or allocates here. A stack that is already stopped stays as it is (a release in progress is cancelled). */
+static inline void EstopEmit_RequestTrip(EstopEmit_t *e, uint32_t now_ms, uint8_t reason)
+{
+    EstopBrain_Trip(&e->brain, now_ms, Estop_ReasonKnown(reason) ? reason : (uint8_t)ESTOP_REASON_UNSPECIFIED);
+    e->counters.requested_trips++;
 }
 
 /* A frame heard on 0x001 from somebody else, and the ESTOP_STATE of the board of a slot: handed to the brain as it is. */

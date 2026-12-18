@@ -1860,9 +1860,9 @@ class Stage2:
             f"-I{root}/src/mcu_stm32h757/CM7", f"-I{root}/src/mcu_stm32h757/CM4", f"-I{root}/src/ui_h757/core", *self.common_inc,
             "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/UiRuntimeTask.c", "-o", f"{urt_obj}/UiRuntimeTask.o",
         ) == 0:
-            r.ok("CM7 task of the interface (runtime, PIN store and stop request) compiles for the H757 platform")
+            r.ok("CM7 task of the interface (runtime, PIN store, stop request and its stack side) compiles for the H757 platform")
         else:
-            r.fail("CM7 task of the interface (runtime, PIN store and stop request) does NOT compile for the H757 platform - see errors above")
+            r.fail("CM7 task of the interface (runtime, PIN store, stop request and its stack side) does NOT compile for the H757 platform - see errors above")
             failed = True
         fb_obj = f"{h7}/cm7_field_bus_stage_h757_check_obj"
         self.makedirs(fb_obj)

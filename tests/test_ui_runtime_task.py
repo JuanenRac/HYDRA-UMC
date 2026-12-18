@@ -88,6 +88,29 @@ class UiRuntimeTaskGuards(unittest.TestCase):
         self.assertIsNotNone(leave)
         self.assertNotRegex(leave.group(1), r"\w+\(")
 
+    def test_the_stack_side_of_the_stop_never_waits_and_keeps_what_it_cannot_send(self) -> None:
+        source = read(CM7 / "UiRuntimeTask.c")
+        pump = re.search(r"int UiRuntimeTask_PumpStop\(uint32_t now_ms\)\n\{\n(.*?)\n\}", source, re.S)
+        self.assertIsNotNone(pump)
+        body = pump.group(1)
+        for forbidden in ("while", "for (", "goto", "delay", "Delay", "malloc"):
+            self.assertNotIn(forbidden, body, forbidden)
+        # a request is cleared from the held slot only on the line that follows the sink taking it
+        self.assertLess(body.index("stop_sink"), body.index("g_stop_held = 0;"))
+        self.assertIn("g_cfg.stop_sink == NULL", body)
+        # the other end: the emitter takes a requested stop at once and never refuses a reason
+        link = read(CM7.parent / "Common" / "estop_link.h")
+        request = re.search(r"static inline void EstopEmit_RequestTrip\([^)]*\)\n\{\n(.*?)\n\}", link, re.S)
+        self.assertIsNotNone(request)
+        self.assertIn("ESTOP_REASON_UNSPECIFIED", request.group(1))
+        self.assertNotRegex(request.group(1), r"while|for \(|->ops\.")
+
+    def test_the_main_does_not_send_a_stop_it_has_no_emitter_for(self) -> None:
+        # the task that runs the emitter is open (docs/ESTOP_CAN.md): until it exists the main leaves the sink empty and does not call the pump
+        main = read(CM7 / "STM32H757XI_CM7_main.c")
+        self.assertNotIn("UiRuntimeTask_PumpStop(", main)
+        self.assertNotIn("stop_sink =", main)
+
     def test_the_unit_is_in_both_runners_and_the_compile_check(self) -> None:
         host = read(ROOT / "tools/host_tests.py")
         build = read(ROOT / "tools/build_firmware.py")

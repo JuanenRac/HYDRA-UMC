@@ -407,6 +407,131 @@ static void test_a_new_init_forgets_the_old_requests(void)
     CHECK(!UiRuntimeTask_TakeStop(&reason) && UiRuntimeTask_StopRequests() == 0u, "the new start has no request");
 }
 
+/* ---- the stack side of the stop: the sink double stands for the emitter of Common/estop_link.h ---- */
+static int sink_calls, sink_accept, sink_taken;
+static uint8_t sink_reason, sink_reasons[8];
+static uint32_t sink_now;
+static void *sink_seen_ctx;
+static int stop_sink(void *ctx, uint8_t reason, uint32_t now_ms)
+{
+    sink_seen_ctx = ctx;
+    sink_calls++;
+    sink_reason = reason;
+    sink_now = now_ms;
+    if (!sink_accept) return 0;
+    if (sink_taken < 8) sink_reasons[sink_taken] = reason;
+    sink_taken++;
+    return 1;
+}
+
+static void reset_sink(int accept)
+{
+    sink_calls = sink_taken = 0;
+    sink_accept = accept;
+    sink_reason = 0u;
+    sink_now = 0u;
+    sink_seen_ctx = NULL;
+    memset(sink_reasons, 0, sizeof(sink_reasons));
+}
+
+static void test_the_stack_side_hands_the_request_to_the_sink_once(void)
+{
+    static int marker;
+    reset_doubles();
+    reset_sink(1);
+    UiRuntimeTaskConfig cfg = full_config();
+    cfg.stop_sink = stop_sink;
+    cfg.stop_ctx = &marker;
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK, "starts");
+    CHECK(UiRuntimeTask_PumpStop(10u) == 0 && sink_calls == 0, "no request: the sink is not called");
+    UiRuntimeTask_Touch(NULL, UI_ACTID_STOP, 1);
+    CHECK(UiRuntimeTask_PumpStop(11u) == 1, "the request goes to the sink in the same pass");
+    CHECK(sink_calls == 1 && sink_taken == 1 && sink_reason == UI_STOP_REASON_OPERATOR && sink_now == 11u && sink_seen_ctx == &marker, "with its reason, the time and the context");
+    CHECK(!UiRuntimeTask_StopHeld() && UiRuntimeTask_StopDelivered() == 1u && UiRuntimeTask_StopRefused() == 0u, "nothing is held and one was delivered");
+    CHECK(UiRuntimeTask_PumpStop(12u) == 0 && sink_calls == 1, "the same request is not offered twice");
+}
+
+static void test_a_request_is_kept_until_the_sink_takes_it(void)
+{
+    reset_doubles();
+    reset_sink(0);
+    UiRuntimeTaskConfig cfg = full_config();
+    cfg.stop_sink = stop_sink;
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK, "starts");
+    UiRuntimeTask_Touch(NULL, UI_ACTID_STOP, 1);
+    for (uint32_t pass = 1u; pass <= 5u; pass++) CHECK(UiRuntimeTask_PumpStop(pass) == 0, "a sink that refuses takes nothing");
+    CHECK(UiRuntimeTask_StopHeld() && sink_calls == 5 && UiRuntimeTask_StopRefused() == 5u && UiRuntimeTask_StopDelivered() == 0u, "the request is offered on every pass and kept");
+    /* a second touch while the first is held: it waits behind it */
+    UiRuntimeTask_Touch(NULL, UI_ACTID_STOP, 1);
+    sink_accept = 1;
+    CHECK(UiRuntimeTask_PumpStop(6u) == 1 && sink_taken == 1 && !UiRuntimeTask_StopHeld(), "the held request goes as soon as the sink takes it");
+    CHECK(UiRuntimeTask_PumpStop(7u) == 1 && sink_taken == 2, "and the touch that came meanwhile goes on the next pass");
+    CHECK(UiRuntimeTask_PumpStop(8u) == 0 && UiRuntimeTask_StopDelivered() == 2u, "then nothing is left");
+    CHECK(sink_reasons[0] == UI_STOP_REASON_OPERATOR && sink_reasons[1] == UI_STOP_REASON_OPERATOR, "both with the reason of the operator");
+}
+
+static void test_without_a_sink_the_request_is_never_lost_nor_sent(void)
+{
+    reset_doubles();
+    UiRuntimeTaskConfig cfg = full_config();
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK, "starts with no sink");
+    UiRuntimeTask_TouchPoint(1, 1, 1);
+    CHECK(UiRuntimeTask_StopRequests() == 0u && UiRuntimeTask_PumpStop(1u) == 0 && !UiRuntimeTask_StopHeld(), "a touch outside the button leaves nothing");
+    const ui_widget_t *stop = NULL;
+    for (unsigned i = 0; i < UI_GLOBAL_WIDGET_COUNT; i++) {
+        if (ui_global_widgets[i].kind == UI_WK_BUTTON && ui_global_widgets[i].action == UI_ACTID_STOP) stop = &ui_global_widgets[i];
+    }
+    CHECK(stop != NULL, "the STOP button is in the table");
+    if (stop == NULL) return;
+    UiRuntimeTask_TouchPoint((int)stop->x + 1, (int)stop->y + 1, 1);
+    CHECK(UiRuntimeTask_PumpStop(2u) == 0 && UiRuntimeTask_StopHeld() && UiRuntimeTask_StopRefused() == 1u, "no sink: the request is held and counted");
+    CHECK(UiRuntimeTask_PumpStop(3u) == 0 && UiRuntimeTask_StopHeld() && UiRuntimeTask_StopRefused() == 2u, "and kept on the next pass");
+}
+
+static void test_the_stack_side_does_not_depend_on_the_link_the_pin_or_the_pass(void)
+{
+    reset_doubles();
+    reset_sink(1);
+    fram_fail = 1;
+    UiRuntimeTaskConfig cfg = full_config();
+    cfg.stop_sink = stop_sink;
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK, "starts with a dead F-RAM and a link that never answers");
+    press_digits("99");
+    UiRuntimeTask_Touch(NULL, UI_ACTID_STOP, 1);
+    const int calls_before = transacts;
+    CHECK(UiRuntimeTask_PumpStop(100u) == 1 && sink_taken == 1, "the stop reaches the sink with no pass of the task in between");
+    CHECK(transacts == calls_before, "and without one exchange with the Jetson");
+    clock_ms = 5000u; /* the panel is degraded by now; the stop is the same */
+    (void)UiRuntimeTask_Step();
+    UiRuntimeTask_Touch(NULL, UI_ACTID_STOP, 1);
+    CHECK(UiRuntimeTask_PumpStop(5001u) == 1 && sink_taken == 2, "also with the panel degraded");
+}
+
+static void test_a_task_that_does_not_run_pumps_nothing(void)
+{
+    reset_doubles();
+    reset_sink(1);
+    UiRuntimeTaskConfig cfg = full_config();
+    cfg.stop_sink = stop_sink;
+    cfg.picture = NULL;
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_E_ARGS, "refused");
+    CHECK(UiRuntimeTask_PumpStop(1u) == 0 && sink_calls == 0, "a task that does not run offers nothing");
+    CHECK(!UiRuntimeTask_StopHeld() && UiRuntimeTask_StopDelivered() == 0u && UiRuntimeTask_StopRefused() == 0u, "and keeps nothing");
+}
+
+static void test_a_new_init_forgets_a_held_request(void)
+{
+    reset_doubles();
+    reset_sink(0);
+    UiRuntimeTaskConfig cfg = full_config();
+    cfg.stop_sink = stop_sink;
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK, "starts");
+    UiRuntimeTask_Touch(NULL, UI_ACTID_STOP, 1);
+    (void)UiRuntimeTask_PumpStop(1u);
+    CHECK(UiRuntimeTask_StopHeld(), "held");
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK && !UiRuntimeTask_StopHeld() && UiRuntimeTask_StopRefused() == 0u, "a new start has nothing held");
+}
+
 static void test_the_numbers_are_the_ones_of_the_screens(void)
 {
     CHECK(UI_ACTID_STOP == (int)UI_ACT_STOP && UI_ACTID_NEXT_LANGUAGE == (int)UI_ACT_NEXT_LANGUAGE && UI_ACTID_TOGGLE_LISTEN_ONLY == (int)UI_ACT_TOGGLE_LISTEN_ONLY,
@@ -427,6 +552,12 @@ int main(void)
     test_the_screens_and_the_commands_reach_their_ports();
     test_the_pad_and_the_pin_store();
     test_a_new_init_forgets_the_old_requests();
+    test_the_stack_side_hands_the_request_to_the_sink_once();
+    test_a_request_is_kept_until_the_sink_takes_it();
+    test_without_a_sink_the_request_is_never_lost_nor_sent();
+    test_the_stack_side_does_not_depend_on_the_link_the_pin_or_the_pass();
+    test_a_task_that_does_not_run_pumps_nothing();
+    test_a_new_init_forgets_a_held_request();
     test_the_numbers_are_the_ones_of_the_screens();
     if (failures != 0) {
         printf("test_ui_runtime_task: %d check(s) FAILED\n", failures);
