@@ -70,6 +70,8 @@ uint32_t ui_link_step(ui_link_master_t *m, uint64_t now_ms, ui_link_event_t *eve
 /* Frame helpers, public for the tests: build a frame (returns its length) and check one (returns 1 and the parts when it is whole and its CRC is right). */
 uint32_t ui_link_encode(uint8_t kind, uint16_t sequence, const uint8_t *payload, uint32_t payload_length, uint8_t *frame);
 int ui_link_decode(const uint8_t *frame, uint32_t length, uint8_t *kind, uint16_t *sequence, const uint8_t **payload, uint32_t *payload_length);
+/* The same check without the filter on the type: the caller says which types it accepts (the order that resets the PIN has its own, ui_pin_order.h). */
+int ui_link_decode_frame(const uint8_t *frame, uint32_t length, uint8_t *kind, uint16_t *sequence, const uint8_t **payload, uint32_t *payload_length);
 
 #ifdef __cplusplus
 }

@@ -50,7 +50,7 @@ uint32_t ui_link_encode(uint8_t kind, uint16_t sequence, const uint8_t *payload,
     return used + 4u;
 }
 
-int ui_link_decode(const uint8_t *frame, uint32_t length, uint8_t *kind, uint16_t *sequence, const uint8_t **payload, uint32_t *payload_length)
+int ui_link_decode_frame(const uint8_t *frame, uint32_t length, uint8_t *kind, uint16_t *sequence, const uint8_t **payload, uint32_t *payload_length)
 {
     uint32_t declared;
     if (length < UI_LINK_FRAME_OVERHEAD || get32(frame + length - 4u) != ui_crc32(frame, length - 4u)) {
@@ -60,14 +60,19 @@ int ui_link_decode(const uint8_t *frame, uint32_t length, uint8_t *kind, uint16_
     if (frame[0] != UI_LINK_SYNC || declared > UI_LINK_MAX_PAYLOAD || length != UI_LINK_FRAME_OVERHEAD + declared) {
         return 0;
     }
-    if (frame[1] != UI_LINK_T_STATUS && frame[1] != UI_LINK_T_SNAPSHOT && frame[1] != UI_LINK_T_SNAPSHOT_NONE) {
-        return 0; /* only the types the Jetson may answer with */
-    }
     *kind = frame[1];
     *sequence = (uint16_t)get16(frame + 2);
     *payload = frame + 6;
     *payload_length = declared;
     return 1;
+}
+
+int ui_link_decode(const uint8_t *frame, uint32_t length, uint8_t *kind, uint16_t *sequence, const uint8_t **payload, uint32_t *payload_length)
+{
+    if (!ui_link_decode_frame(frame, length, kind, sequence, payload, payload_length)) {
+        return 0;
+    }
+    return *kind == UI_LINK_T_STATUS || *kind == UI_LINK_T_SNAPSHOT || *kind == UI_LINK_T_SNAPSHOT_NONE; /* only the types the Jetson may answer with */
 }
 
 void ui_link_init(ui_link_master_t *m, ui_link_transact_t transact, void *context, uint8_t *picture, uint32_t picture_capacity, uint32_t status_period_ms, uint32_t snapshot_period_ms)

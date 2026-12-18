@@ -9,7 +9,7 @@
  * brain (zeros over the chip) leaves no PIN accepted. Evidence: simulator.
  *
  *   cc -std=c11 -Wall -Wextra -Isrc/ui_h757/core -Isrc/mcu_stm32h757/CM4 -o ui_runtime_test src/ui_h757/test/ui_runtime_test.c src/ui_h757/core/ui_runtime.c \
- *      src/ui_h757/core/ui_core.c src/ui_h757/core/ui_link.c src/ui_h757/core/ui_pin.c
+ *      src/ui_h757/core/ui_core.c src/ui_h757/core/ui_link.c src/ui_h757/core/ui_pin.c src/ui_h757/core/ui_pin_order.c
  */
 #include <stdio.h>
 #include <string.h>
