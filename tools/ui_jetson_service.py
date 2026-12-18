@@ -31,6 +31,7 @@ from typing import Any, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ui_jetson_side as side  # noqa: E402
+import ui_pin_order as pin_order  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "jetson_link.cfg"
@@ -86,11 +87,15 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
             "cameras": parser.getint("service", "cameras"),
             "max_picture_age_s": parser.getfloat("service", "max_picture_age_s"),
             "receive_timeout_s": parser.getfloat("service", "receive_timeout_s"),
+            "pin_order_enabled": parser.getint("pin_order", "enabled"),
+            "pin_order_spool": parser.get("pin_order", "spool_dir").strip(),
         }
     except (configparser.Error, ValueError) as error:
         raise ConfigError(str(error)) from error
     if config["enabled"] not in (0, 1):
         raise ConfigError("enabled must be 0 or 1")
+    if config["pin_order_enabled"] not in (0, 1) or not config["pin_order_spool"]:
+        raise ConfigError("[pin_order] needs enabled 0 or 1 and a spool_dir")
     if not 1 <= config["cameras"] <= 8:
         raise ConfigError("cameras must be 1 to 8")
     for key in ("state_timeout_s", "max_state_age_s", "max_picture_age_s", "receive_timeout_s"):
@@ -213,7 +218,8 @@ class Service:
 
 def build(config: dict[str, Any], endpoint: SlaveEndpoint | None = None, clock: Callable[[], float] = time.time) -> Service:
     cameras = side.CameraSource()
-    jetson = side.JetsonSide(make_status_provider(config), cameras, int(clock() * 1000))
+    relay = pin_order.PinOrderRelay(Path(config["pin_order_spool"])) if config["pin_order_enabled"] else None
+    jetson = side.JetsonSide(make_status_provider(config), cameras, int(clock() * 1000), relay)
     return Service(endpoint or ClosedSlave(), jetson, DirectoryCameras(cameras, Path(config["picture_dir"]), config["cameras"], config["max_picture_age_s"]),
                    config["receive_timeout_s"])
 

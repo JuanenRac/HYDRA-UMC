@@ -207,6 +207,14 @@ void ui_pbkdf2_sha256(const uint8_t *password, uint32_t password_length, const u
     }
 }
 
+/* HMAC-SHA256 of a message under a key of at most 64 bytes (a longer key is not hashed first: the callers hold keys of 32 bytes or the digits of a PIN). */
+void ui_hmac_sha256(const uint8_t *key, uint32_t key_length, const uint8_t *message, uint32_t message_length, uint8_t out[32])
+{
+    hmac_t keyed;
+    hmac_start(&keyed, key, key_length < 64u ? key_length : 64u);
+    hmac_finish(&keyed, message, message_length, out);
+}
+
 /* ------------------------------------------------------------------ the records */
 typedef struct {
     uint8_t digits;

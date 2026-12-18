@@ -22,7 +22,7 @@ import host_tests  # noqa: E402
 CORE = ROOT / "src" / "ui_h757" / "core"
 TEST = ROOT / "src" / "ui_h757" / "test"
 CM4 = ROOT / "src" / "mcu_stm32h757" / "CM4"
-SOURCES = [TEST / "ui_runtime_test.c", CORE / "ui_runtime.c", CORE / "ui_core.c", CORE / "ui_link.c", CORE / "ui_pin.c"]
+SOURCES = [TEST / "ui_runtime_test.c", CORE / "ui_runtime.c", CORE / "ui_core.c", CORE / "ui_link.c", CORE / "ui_pin.c", CORE / "ui_pin_order.c"]
 STRICT = ("-std=c11", "-Wall", "-Wextra", "-Werror")
 
 

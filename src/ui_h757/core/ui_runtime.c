@@ -59,11 +59,17 @@ void ui_runtime_init(ui_runtime_t *rt, const ui_config_t *cfg, const ui_runtime_
     rt->ports = *ports;
     rt->pin = *pin;
     rt->stops_sent = 0;
+    rt->pin_order = 0;
     rt->pad_max_digits = pin->max_digits < UI_PAD_MAX_DIGITS ? pin->max_digits : UI_PAD_MAX_DIGITS;
     wipe_pad(rt);
     ui_init(&rt->core, cfg);
     ui_link_init(&rt->link, ports->spi_transact, ports->spi_context, picture, capacity, 100, 500);
     feed(rt, 0, UI_EV_PIN_FAILURES, (int32_t)ui_pin_failures(&rt->pin), 0, 0);
+}
+
+void ui_runtime_attach_pin_order(ui_runtime_t *rt, ui_pin_order_t *order)
+{
+    rt->pin_order = order;
 }
 
 void ui_runtime_poll(ui_runtime_t *rt, uint64_t now_ms)
@@ -79,6 +85,9 @@ void ui_runtime_poll(ui_runtime_t *rt, uint64_t now_ms)
             } else {
                 feed(rt, now_ms, UI_EV_SPI_ERROR, 0, 0, 0);
             }
+        }
+        if (rt->pin_order != 0) {
+            (void)ui_pin_order_step(rt->pin_order, now_ms);
         }
     }
     feed(rt, now_ms, UI_EV_TICK, 0, 0, 0);
