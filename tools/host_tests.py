@@ -186,6 +186,8 @@ def table() -> list[HostTest]:
         HostTest("sdram_banks@bank2_probed", "tests/test_sdram_banks.c", (f"{H7}/Common",), defines=("HYDRA_PLATFORM_H757", "HYDRA_SDRAM_BANK2_ENABLED=1", "HYDRA_SDRAM_BANK2_PROBE=1")),
         HostTest("ipc_mailbox", "tests/test_ipc_mailbox.c", (f"{H7}/Common", f"{H7}/CM4/boot")),
         HostTest("ipc_mailbox_require_crc", "tests/test_ipc_mailbox.c", (f"{H7}/Common", f"{H7}/CM4/boot"), defines=("HYDRA_IPC_REQUIRE_CRC=1",)),
+        HostTest("ipc_server", "tests/test_ipc_server.c", (f"{H7}/Common", f"{H7}/CM4"), defines=("HYDRA_PLATFORM_H757",)),
+        HostTest("estop_link", "tests/test_estop_link.c", (f"{H7}/Common", f"{H7}/CM4"), defines=("HYDRA_PLATFORM_H757",)),
         HostTest("app_support", "tests/test_app_support.c", (G4,), defines=("HYDRA_FDCAN_KERNEL_CLOCK_EXPLICIT=0",)),
         HostTest("app_support_switches_on", "tests/test_app_support.c", (G4,),
                  defines=("HYDRA_FDCAN_KERNEL_CLOCK_EXPLICIT=1", "HYDRA_APP_ENTER_BOOTLOADER=1", "HYDRA_HEALTH_FRAME=1", "HYDRA_BOOT_REPORT=1", "HYDRA_INIT_FAULT_LATCH=1")),
