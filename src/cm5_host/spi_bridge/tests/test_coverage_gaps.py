@@ -23,6 +23,7 @@ from fake_transport import FakeBootloaderTransport
 
 from spi_bridge import __main__ as entry
 from spi_bridge.bootloader_client import SpiOtaFlasher, poll_frame
+from spi_bridge import http_service
 from spi_bridge.http_service import serve
 from spi_bridge.protocol import (
     OFS_RELAY_RECV_RESPONSE,
@@ -323,6 +324,18 @@ class MainTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--counter-target needs --collector-url", err.getvalue())
 
+    def test_the_start_says_what_the_missing_token_means(self):
+        _code, out, _err, _link, _server, seen = self.run_main()
+        self.assertIn("no token: reads only", out)
+        self.assertIsNone(seen["token"])
+        _code, out, _err, _link, _server, _seen = self.run_main(["--allow-writes-without-token"])
+        self.assertIn("WARNING: no token", out)
+        token = Path(self.folder.name) / "service.token"
+        token.write_text("a-service-token-of-enough-length", encoding="utf-8")
+        _code, out, _err, _link, _server, seen = self.run_main(["--token-file", str(token)])
+        self.assertEqual(seen["token"], "a-service-token-of-enough-length")
+        self.assertNotIn("no token", out)
+
 
 class KeyAndTokenTests(unittest.TestCase):
     def setUp(self):
@@ -363,6 +376,17 @@ class KeyAndTokenTests(unittest.TestCase):
         self.assertEqual(entry.read_token(None, {entry.COLLECTOR_TOKEN_ENV: " xyz "}), "xyz")
         self.assertIsNone(entry.read_token(None, {}))
         self.assertIsNone(entry.read_token(self.file("empty", b"\n"), {}))
+
+    def test_the_service_token_comes_from_a_file_or_the_environment_and_must_be_long_enough(self):
+        good = "a-service-token-of-enough-length"
+        self.assertEqual(entry.read_service_token(self.file("t", f" {good} \n".encode()), {}), good)
+        self.assertEqual(entry.read_service_token(None, {entry.SERVICE_TOKEN_ENV: good}), good)
+        self.assertEqual(entry.read_service_token(None, {entry.SERVICE_TOKEN_ENV + "_FILE": self.file("named", good.encode())}), good)
+        self.assertIsNone(entry.read_service_token(None, {}))
+        with self.assertRaisesRegex(ValueError, "file is empty"):
+            entry.read_service_token(self.file("empty", b"\n"), {})
+        with self.assertRaisesRegex(ValueError, "at least"):
+            entry.read_service_token(None, {entry.SERVICE_TOKEN_ENV: "short"})
 
 
 class BusyAndFailedTests(unittest.TestCase):
@@ -412,6 +436,22 @@ class BusyAndFailedTests(unittest.TestCase):
         status, body = self.call("/counters?tier=2&slot=0")
         self.assertEqual((status, body["online"]), (200, False))
         self.assertEqual(self.lock.locked(), False, "the link is let go after a failed read")
+
+    def test_a_read_that_fails_with_a_value_error_is_a_502(self):
+        for route, name in (("/version?tier=2&slot=0", "query_version"), ("/counters?tier=2&slot=0", "query_error_counters")):
+            with mock.patch.object(http_service, name, side_effect=ValueError("bad frame")):
+                status, body = self.call(route)
+            self.assertEqual(status, 502, route)
+            self.assertIn("SPI transfer failed", body["error"])
+            self.assertEqual(self.lock.locked(), False, "the link is let go after a failed read")
+
+    def test_only_a_loopback_host_may_listen_without_a_token(self):
+        for host in ("localhost", "LOCALHOST", "127.0.0.1", "::1"):
+            self.assertTrue(http_service._is_loopback(host), host)
+        for host in ("0.0.0.0", "192.168.0.180", "not-an-address"):
+            self.assertFalse(http_service._is_loopback(host), host)
+        with self.assertRaisesRegex(ValueError, "without a token"):
+            serve(self.transport, hmac_key=b"\x00" * 32, host="0.0.0.0", port=0)
 
     def test_the_node_health_refuses_a_slot_that_is_not_a_number_or_out_of_range(self):
         self.assertEqual(self.call("/node-health?slot=abc")[0], 400)
