@@ -567,8 +567,9 @@ static void test_what_the_brain_hears_on_the_bus(void)
     Estop_Encode(frame, ESTOP_KIND_TRIP, ESTOP_REASON_OPERATOR, ESTOP_SOURCE_SLOT_FIRST, 0, 1);
     EstopEmit_OnFrame(&emit, t, frame, 8);
     CHECK(emit.brain.tripped, "a TRIP of a board stops the stack");
+    const uint8_t acked_before = emit.brain.acked_mask;
     EstopEmit_OnSlotState(&emit, 9, state, 4);
-    CHECK(emit.brain.acked_mask == 0, "the state of a slot that does not exist counts for nothing");
+    CHECK(emit.brain.acked_mask == acked_before, "the state of a slot that does not exist counts for nothing");
     run(300);
     CHECK(emit.brain.tripped, "and the stack stays stopped until a release is asked for");
 }

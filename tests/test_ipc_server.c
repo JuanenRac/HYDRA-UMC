@@ -48,11 +48,12 @@ static void op_barrier(void *ctx) { (void)ctx; }
 
 static const IpcOps OPS = {op_tick, op_refresh, op_taken, op_take, op_release, op_barrier};
 
-/* the gateway runs on its own core: whenever a core waits, the half of the handshake that only the gateway can do (it releases what it took) moves on */
+/* the two cores run side by side: whenever one waits, the half of the handshake that only the other can do (each releases what it took itself) moves on */
 static void op_refresh(void *ctx)
 {
     (void)ctx;
     Ipc_Pump(&OPS, &gateway_core, IPC_ROLE_GATEWAY);
+    Ipc_Pump(&OPS, &backend_core, IPC_ROLE_BACKEND);
 }
 
 static void reset_world(void)
