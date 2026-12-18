@@ -62,6 +62,7 @@
 #include "stm32h7xx_hal.h"
 #include "Cm7Bringup.h" /* an empty unit while HYDRA_CM7_BRINGUP is 0 */
 #include "GatewayCm7.h"  /* an empty unit while HYDRA_GATEWAY_CM7 is 0 */
+#include "UiRuntimeTask.h" /* an empty unit while HYDRA_UI_RUNTIME_CM7 is 0 */
 
 #if HYDRA_GATEWAY_CM7
 #include "ipc_hal.h" /* the operations on the mailbox; it refreshes this watchdog (the handle below) while the gateway waits for the other core */
@@ -108,6 +109,27 @@ static void vGatewayTask(void *pvParameters)
   for (;;) {
     (void)GatewayCm7_Step(HAL_GetTick());
     vTaskDelay(pdMS_TO_TICKS(1));
+  }
+}
+#endif
+
+#if HYDRA_UI_RUNTIME_CM7
+/* The task of the interface (UiRuntimeTask.h): the poll of the link and the view-model at a priority below the gateway, so the check of the PIN never delays a frame of the stop. The status of
+ * the start is kept for the debug port: 0 is a task that runs. A task that does not start changes nothing else: the stop input, the stack bus and the gateway do not depend on it. */
+volatile int g_ui_runtime_status = -1;
+static uint8_t g_ui_picture[URT_PICTURE_BYTES];
+
+static uint32_t UiRuntimeNow(void)
+{
+  return HAL_GetTick();
+}
+
+static void vUiRuntimeTask(void *pvParameters)
+{
+  (void)pvParameters;
+  for (;;) {
+    const uint32_t sleep_ms = UiRuntimeTask_Step();
+    vTaskDelay(pdMS_TO_TICKS(sleep_ms != 0u ? sleep_ms : URT_STEP_MS));
   }
 }
 #endif
@@ -178,6 +200,18 @@ int main(void)
 #endif
     g_gateway_status = (int)GatewayCm7_Init(&gateway);
     if (g_gateway_status == (int)GWCM7_OK) xTaskCreate(vGatewayTask, "gateway", 8u * configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, NULL);
+  }
+#endif
+
+#if HYDRA_UI_RUNTIME_CM7
+  {
+    UiRuntimeTaskConfig ui;
+    UiRuntimeTask_Defaults(&ui, UiRuntimeNow, g_ui_picture, sizeof(g_ui_picture));
+#if HYDRA_CM7_BRINGUP && HYDRA_FRAM_I2C4_CM7
+    ui.fram_bus = Cm7Bringup_FramBus(); /* NULL when the stage did not work: then no PIN is accepted */
+#endif
+    g_ui_runtime_status = (int)UiRuntimeTask_Init(&ui);
+    if (g_ui_runtime_status == (int)URT_OK) xTaskCreate(vUiRuntimeTask, "ui_runtime", URT_TASK_STACK_FACTOR * configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + URT_TASK_PRIORITY, NULL);
   }
 #endif
 
