@@ -404,6 +404,23 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "ui_runtime_task host logic tests passed",
+            "host_tests_ui_runtime_task",
+            "test_ui_runtime_task",
+            ["src/mcu_stm32h757/CM7", "src/mcu_stm32h757/CM4", "src/ui_h757/core"],
+            ["-DHYDRA_UI_RUNTIME_CM7=1"],
+            sources=(
+                "src/mcu_stm32h757/CM7/UiRuntimeTask.c",
+                "src/ui_h757/core/ui_runtime.c",
+                "src/ui_h757/core/ui_core.c",
+                "src/ui_h757/core/ui_link.c",
+                "src/ui_h757/core/ui_pin.c",
+                "src/ui_h757/core/ui_pin_order.c",
+            ),
+        )
+    )
+    cases.append(
+        _t(
             "ui_lvgl host logic tests passed",
             "host_tests_ui_lvgl",
             "test_ui_lvgl",
@@ -1835,6 +1852,17 @@ class Stage2:
             r.ok("CM7 gateway task with the field tier (FDCAN2) compiles for the H757 platform")
         else:
             r.fail("CM7 gateway task with the field tier (FDCAN2) does NOT compile for the H757 platform - see errors above")
+            failed = True
+        urt_obj = f"{h7}/cm7_ui_runtime_task_h757_check_obj"
+        self.makedirs(urt_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_UI_RUNTIME_CM7=1",
+            f"-I{root}/src/mcu_stm32h757/CM7", f"-I{root}/src/mcu_stm32h757/CM4", f"-I{root}/src/ui_h757/core", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/UiRuntimeTask.c", "-o", f"{urt_obj}/UiRuntimeTask.o",
+        ) == 0:
+            r.ok("CM7 task of the interface (runtime, PIN store and stop request) compiles for the H757 platform")
+        else:
+            r.fail("CM7 task of the interface (runtime, PIN store and stop request) does NOT compile for the H757 platform - see errors above")
             failed = True
         fb_obj = f"{h7}/cm7_field_bus_stage_h757_check_obj"
         self.makedirs(fb_obj)
