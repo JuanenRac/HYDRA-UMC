@@ -108,6 +108,8 @@
     "src/mcu_stm32h757/Common/ui_glue.h": 100,
     "src/mcu_stm32h757/CM7/DisplayLtdc.c": 100,
     "src/mcu_stm32h757/CM7/UiTask.c": 100,
+    "src/ui_h757/core/ui_lvgl.c": 97,
+    "src/ui_h757/core/ui_lvgl_screens.c": 99,
     "src/mcu_stm32h757/Common/display_plan.h": 100,
     "src/mcu_stm32h757/CM7/boot/update_verify.h": 100,
     "src/mcu_stm32h757/Common/clock_config.h": 100,
