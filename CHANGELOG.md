@@ -2,8 +2,9 @@
 
 All notable changes to the hardware and core firmware will be documented in this file.
 
-## [Unreleased]
+## [0.3.5] - The shared tool refresh, a test for the low CAN identifier plan and a better covered SPI bridge
 
+- **The images of this release carry the new version, with no change in the firmware code:** the controller application is 0.3.5; it is the version of the repository. Nothing in `src/` changed since 0.3.4, and the images are built and checked on a PC and in the build service only, none of them has been run on a board.
 - **The shared project tool and validator are refreshed:** `doctor` counts a CHANGELOG note written right under the version heading, and the ecosystem release check reports a clear problem when `repositories` is not a list.
 - **The SPI bridge is back above its coverage floor:** new tests cover the token start-up messages and the service token reader, the refusal to listen beyond the loopback without a token, and the 502 answer of a read that fails with a value error (99.8 % against the floor of 99 %).
 - **The README is regenerated from its source:** the iOS app is listed as SwiftUI in the related repositories, in the eight languages.
