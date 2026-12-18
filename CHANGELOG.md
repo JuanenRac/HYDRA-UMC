@@ -5,6 +5,7 @@ All notable changes to the hardware and core firmware will be documented in this
 ## [Unreleased]
 
 - **The shared project tool and validator are refreshed:** `doctor` counts a CHANGELOG note written right under the version heading, and the ecosystem release check reports a clear problem when `repositories` is not a list.
+- **The SPI bridge is back above its coverage floor:** new tests cover the token start-up messages and the service token reader, the refusal to listen beyond the loopback without a token, and the 502 answer of a read that fails with a value error (99.8 % against the floor of 99 %).
 - **The README is regenerated from its source:** the iOS app is listed as SwiftUI in the related repositories, in the eight languages.
 
 - **The identifiers of the low CAN plan are held together by a test (`tests/test_can_id_plan.py`), and the table of switches no longer says that the announcement of the silence of the brain is on `0x003`:** the announcement is on `0x002`, the safety-zones frame on `0x004`, `0x003` is reserved and closed to the relay tunnel. `docs/ESTOP_CAN.md` now says who sends the safety-zones frame (the safe heartbeat of HYDRA-UMC-SAFETY-ZONES, on `heartbeat_id`, `0x004` by default) and that a `can_estop.json` that still says `2` has to say `4`. Nothing ran on a bus; whether the bridge of the CM5 puts the frame on the physical bus stays a bench question (row 17).
