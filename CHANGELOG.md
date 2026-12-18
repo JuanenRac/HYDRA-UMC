@@ -2,7 +2,10 @@
 
 All notable changes to the hardware and core firmware will be documented in this file.
 
-## [Unreleased]
+## [0.3.6] - The display of the H757 board gets its screens, task and stop path, and the gateway reaches the CM4 and the tool head, all off as shipped
+
+- **In short:** *display:* screens generated from the specification, a task on the CM7 with a coverage floor, the stack side of its STOP request, the signed order that resets the operator PIN and the Jetson service of the link. *Gateway and stack:* the CM4 serves the mailbox, the stop frames go out over two channels and tier 3 reaches the tool head on FDCAN2. *Start-up:* stages of the CM7 for the field bus and the peripherals. *Documents:* the H745-named pages say what the H757 does. Everything new is behind switches that are off as shipped.
+- **The images of this release carry the new version:** the controller application is 0.3.6; it is the version of the repository. The new code stays out of a default build. The images are built and checked on a PC and in the build service only, none of them has been run on a board.
 
 - **The host test coverage of the task of the interface of the CM7 has a floor (`tools/host_coverage_floor.json`):** `src/mcu_stm32h757/CM7/UiRuntimeTask.c` is held at 98 %, one point under the 99.2 % that the run of "Host test coverage" measures with the stack side of the stop request, so a change that leaves part of the unit without a test fails the check.
 
