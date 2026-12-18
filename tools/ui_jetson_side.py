@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spi_boot_master as boot  # noqa: E402
 import ui_link as link  # noqa: E402
+import ui_pin_order as pin_order_module  # noqa: E402
 
 NO_CAMERA, NO_NEWER, BUSY = 0, 1, 2
 
@@ -47,11 +48,21 @@ class CameraSource:
 
 
 class JetsonSide:
-    def __init__(self, status: Callable[[int], StatusReading], cameras: CameraSource, boot_ms: int = 0) -> None:
-        self.status, self.cameras, self.boot_ms = status, cameras, boot_ms
+    def __init__(self, status: Callable[[int], StatusReading], cameras: CameraSource, boot_ms: int = 0, pin_order: pin_order_module.PinOrderRelay | None = None) -> None:
+        self.status, self.cameras, self.boot_ms, self.pin_order = status, cameras, boot_ms, pin_order
         self.ignored = 0
 
     def answer(self, request: bytes, now_ms: int) -> bytes | None:
+        if self.pin_order is not None:  # off unless the service was given a relay: the requests of the order are then carried, and no other is touched
+            try:
+                pin_kind, pin_sequence, pin_payload = boot.decode(request, pin_order_module.MASTER_TYPES)
+            except boot.FrameError:
+                pass
+            else:
+                answer = self.pin_order.answer(pin_kind, pin_sequence, pin_payload)
+                if answer is None:
+                    self.ignored += 1
+                return answer
         try:
             kind, sequence, payload = boot.decode(request, link.MASTER_TYPES)
         except boot.FrameError:

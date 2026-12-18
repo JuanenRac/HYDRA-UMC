@@ -18,6 +18,7 @@
 #include "ui_core.h"
 #include "ui_link.h"
 #include "ui_pin.h"
+#include "ui_pin_order.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -49,11 +50,15 @@ typedef struct {
     uint8_t pad_length;
     uint32_t pad_max_digits;
     uint32_t stops_sent;
+    ui_pin_order_t *pin_order; /* the order that resets the PIN, or 0 (the default): it is asked for after the status of the link */
 } ui_runtime_t;
 
 /* Starts the runtime. `picture` is the buffer for the camera picture (capacity bytes). The PIN store is the caller's, already initialised. At start the number of wrong PINs the store
  * has counted is told to the view-model (a power cut buys no new tries). */
 void ui_runtime_init(ui_runtime_t *rt, const ui_config_t *cfg, const ui_runtime_ports_t *ports, const ui_pin_store_t *pin, uint8_t *picture, uint32_t capacity);
+
+/* Joins the order that resets the PIN (ui_pin_order.h, already initialised and off unless its switch is on) to the poll of the runtime; without it the runtime never asks for one. */
+void ui_runtime_attach_pin_order(ui_runtime_t *rt, ui_pin_order_t *order);
 
 /* Runs what is due at this time: the link poll (the status is the heartbeat), and a tick of the view-model. */
 void ui_runtime_poll(ui_runtime_t *rt, uint64_t now_ms);

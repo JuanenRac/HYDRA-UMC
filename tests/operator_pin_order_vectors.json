@@ -1,0 +1,165 @@
+{
+  "about": "Conformance vectors of the operator PIN order (hydra_umc_sdk.operator_pin_order). Test key only. An implementation in any language must give the same obey and result for every case.",
+  "tag": "hydra-umc/operator-pin-order/1",
+  "key": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+  "op_reset": 1,
+  "results": {
+    "0": "applied",
+    "1": "bad_mac",
+    "2": "replay",
+    "3": "write_failed",
+    "4": "disabled",
+    "5": "bad_order"
+  },
+  "macs": {
+    "1": "3d7c3c3e915e63344e9f8dc05335478b113c7071dca29044f3920024006cd938",
+    "7": "560954ca432ec1ccc09086da43711d024dad8d06baff2939e903791a445dda37",
+    "4294967295": "20aeebc73b1f129c8b5bd7633ba17fbfcf2bf7929e223877f9503fdfad3c0713"
+  },
+  "cases": [
+    {
+      "name": "first order is obeyed",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 0,
+      "op": 1,
+      "counter": 1,
+      "mac": "3d7c3c3e915e63344e9f8dc05335478b113c7071dca29044f3920024006cd938",
+      "obey": true,
+      "result": 0,
+      "code": "applied"
+    },
+    {
+      "name": "a newer order is obeyed",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 6,
+      "op": 1,
+      "counter": 7,
+      "mac": "560954ca432ec1ccc09086da43711d024dad8d06baff2939e903791a445dda37",
+      "obey": true,
+      "result": 0,
+      "code": "applied"
+    },
+    {
+      "name": "the largest counter is obeyed",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 4294967294,
+      "op": 1,
+      "counter": 4294967295,
+      "mac": "20aeebc73b1f129c8b5bd7633ba17fbfcf2bf7929e223877f9503fdfad3c0713",
+      "obey": true,
+      "result": 0,
+      "code": "applied"
+    },
+    {
+      "name": "a replay of the last order is refused",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 7,
+      "op": 1,
+      "counter": 7,
+      "mac": "560954ca432ec1ccc09086da43711d024dad8d06baff2939e903791a445dda37",
+      "obey": false,
+      "result": 2,
+      "code": "replay"
+    },
+    {
+      "name": "an older order is refused",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 9,
+      "op": 1,
+      "counter": 7,
+      "mac": "560954ca432ec1ccc09086da43711d024dad8d06baff2939e903791a445dda37",
+      "obey": false,
+      "result": 2,
+      "code": "replay"
+    },
+    {
+      "name": "one bit of the mac changed",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 6,
+      "op": 1,
+      "counter": 7,
+      "mac": "560954ca432ec1ccc09086da43711d024dad8d06baff2939e903791a445dda36",
+      "obey": false,
+      "result": 1,
+      "code": "bad_mac"
+    },
+    {
+      "name": "a mac made for another counter",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 0,
+      "op": 1,
+      "counter": 8,
+      "mac": "560954ca432ec1ccc09086da43711d024dad8d06baff2939e903791a445dda37",
+      "obey": false,
+      "result": 1,
+      "code": "bad_mac"
+    },
+    {
+      "name": "a mac of another key",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 0,
+      "op": 1,
+      "counter": 7,
+      "mac": "fe910f07c8e26bbcd1bc20de5ec294322bbc984a25e3bac68f7e32d4c6b2bc04",
+      "obey": false,
+      "result": 1,
+      "code": "bad_mac"
+    },
+    {
+      "name": "a counter of zero",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 0,
+      "op": 1,
+      "counter": 0,
+      "mac": "0000000000000000000000000000000000000000000000000000000000000000",
+      "obey": false,
+      "result": 5,
+      "code": "bad_order"
+    },
+    {
+      "name": "an operation nobody knows",
+      "enabled": true,
+      "has_key": true,
+      "last_counter": 0,
+      "op": 2,
+      "counter": 7,
+      "mac": "0000000000000000000000000000000000000000000000000000000000000000",
+      "obey": false,
+      "result": 5,
+      "code": "bad_order"
+    },
+    {
+      "name": "switched off says disabled first",
+      "enabled": false,
+      "has_key": true,
+      "last_counter": 0,
+      "op": 1,
+      "counter": 7,
+      "mac": "0000000000000000000000000000000000000000000000000000000000000000",
+      "obey": false,
+      "result": 4,
+      "code": "disabled"
+    },
+    {
+      "name": "no key says disabled",
+      "enabled": true,
+      "has_key": false,
+      "last_counter": 0,
+      "op": 1,
+      "counter": 7,
+      "mac": "0000000000000000000000000000000000000000000000000000000000000000",
+      "obey": false,
+      "result": 4,
+      "code": "disabled"
+    }
+  ]
+}

@@ -23,10 +23,10 @@ import ui_model as model  # noqa: E402
 
 class FramesTests(unittest.TestCase):
     def test_the_types_do_not_collide_with_those_of_the_boot_exchange(self):
-        mine = link.MASTER_TYPES | link.HOST_TYPES
+        mine = link.MASTER_TYPES | link.HOST_TYPES | {f["type"] for f in link.CONFIG["frames"] if f["name"].startswith("PIN_ORDER")}
         theirs = boot.MASTER_TYPES | boot.HOST_TYPES
         self.assertEqual(mine & theirs, set())
-        self.assertEqual({f["name"] for f in link.CONFIG["frames"]}, {"STATUS_REQ", "SNAPSHOT_REQ", "STATUS", "SNAPSHOT", "SNAPSHOT_NONE"})
+        self.assertEqual({f["name"] for f in link.CONFIG["frames"]}, {"STATUS_REQ", "SNAPSHOT_REQ", "STATUS", "SNAPSHOT", "SNAPSHOT_NONE", "PIN_ORDER_REQ", "PIN_ORDER_RESULT", "PIN_ORDER", "PIN_ORDER_NONE"})
 
     def test_the_frame_layout_in_the_data_is_the_one_the_code_packs(self):
         for name, fmt in (("STATUS", link.STATUS_FORMAT), ("SNAPSHOT_REQ", link.SNAPSHOT_REQ_FORMAT)):

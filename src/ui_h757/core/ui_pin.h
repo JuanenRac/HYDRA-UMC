@@ -59,6 +59,9 @@ int ui_pin_erase(ui_pin_store_t *store);
 /* OK, BAD or UNAVAILABLE. The failure counter goes to the F-RAM before the comparison and back to zero after a right PIN. */
 ui_pin_result_t ui_pin_verify(const ui_pin_store_t *store, const char *pin);
 
+/* HMAC-SHA256 under a key of at most 64 bytes, for the order that resets the PIN (ui_pin_order.h). */
+void ui_hmac_sha256(const uint8_t *key, uint32_t key_length, const uint8_t *message, uint32_t message_length, uint8_t out[32]);
+
 /* Building blocks, public so the host tests can check them against the reference: */
 void ui_pbkdf2_sha256(const uint8_t *password, uint32_t password_length, const uint8_t *salt, uint32_t salt_length, uint32_t iterations, uint8_t out[32]);
 uint32_t ui_crc32(const uint8_t *data, uint32_t length);
