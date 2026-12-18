@@ -18,6 +18,7 @@
 #include "Cm7Bringup.h"
 #include "RccCm7.h"
 #include "fdcan_plan.h"
+#include "platform_profile.h"
 
 #if !HYDRA_CM7_BRINGUP || !HYDRA_RCC_CM7 || !HYDRA_FDCAN1_START || !HYDRA_FDCAN2_START
 #error "this test is for the list of stages with the two buses on: build it with -DHYDRA_CM7_BRINGUP=1 -DHYDRA_RCC_CM7=1 -DHYDRA_FDCAN1_START=1 -DHYDRA_FDCAN2_START=1"

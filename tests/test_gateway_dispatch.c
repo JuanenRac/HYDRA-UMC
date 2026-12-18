@@ -166,8 +166,8 @@ int main(void)
     world_init(&w);
     memset(&d, 0, sizeof d);
     CHECK(Gateway_Init(&g, &ops, &d, &OPS, &gw, &mailbox) == 1, "init");
-    CHECK(Gateway_Init(&g, &(GatewayOps){0, on_stack}, &d, &OPS, &gw, &mailbox) == 0, "init refuses a missing self handler");
-    CHECK(Gateway_Init(&g, &(GatewayOps){on_self, 0}, &d, &OPS, &gw, &mailbox) == 0, "init refuses a missing stack handler");
+    CHECK(Gateway_Init(&g, &(GatewayOps){0, on_stack, NULL}, &d, &OPS, &gw, &mailbox) == 0, "init refuses a missing self handler");
+    CHECK(Gateway_Init(&g, &(GatewayOps){on_self, 0, NULL}, &d, &OPS, &gw, &mailbox) == 0, "init refuses a missing stack handler");
     CHECK(Gateway_Init(&g, &ops, &d, 0, &gw, &mailbox) == 0, "init refuses a missing mailbox table");
     CHECK(Gateway_Init(&g, &ops, &d, &OPS, &gw, 0) == 0, "init refuses a missing mailbox");
     CHECK(Gateway_Init(&g, &ops, &d, &OPS, &gw, &mailbox) == 1, "init again");
