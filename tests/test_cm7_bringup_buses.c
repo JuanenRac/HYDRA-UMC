@@ -142,6 +142,9 @@ static void preset(uint32_t cr, int vos_ready)
 
 #define BUS_BITS ((1u << CM7B_STAGE_STACK_BUS) | (1u << CM7B_STAGE_FRAM))
 #define ALL_BITS (BUS_BITS | (1u << CM7B_STAGE_CLOCK) | (1u << CM7B_STAGE_SDRAM))
+/* the stages of the peripherals are not built into this program: they are skipped, which is not a failure */
+#define EVERY_BIT ((1u << CM7B_STAGE_COUNT) - 1u)
+#define UNBUILT_BITS (EVERY_BIT & ~ALL_BITS)
 
 int main(void)
 {
@@ -153,7 +156,7 @@ int main(void)
 
     preset(ALL_READY, 1);
     CHECK(Cm7Bringup_Start(&rep) == 0, "the start-up with everything ready succeeds");
-    CHECK(rep.ok == ALL_BITS && rep.failed == 0u && rep.skipped == 0u && !rep.fatal && rep.first_failed == CM7B_NO_STAGE, "the four stages worked");
+    CHECK(rep.ok == ALL_BITS && rep.failed == 0u && rep.skipped == UNBUILT_BITS && !rep.fatal && rep.first_failed == CM7B_NO_STAGE, "the four stages worked");
     CHECK(gpio_calls == 2u && gpio_port_seen[0] == GPIOB && gpio_port_seen[1] == GPIOD, "the pins of FDCAN1 on port B and of I2C4 on port D were set up, nothing else");
     CHECK(gpio_seen[0].Pin == (GPIO_PIN_8 | GPIO_PIN_9) && gpio_seen[0].Mode == GPIO_MODE_AF_PP && gpio_seen[0].Alternate == GPIO_AF9_FDCAN1, "PB8 and PB9 are alternate function 9, push-pull");
     CHECK(gpio_seen[0].Pull == GPIO_NOPULL, "the pins of FDCAN1 have no internal pull");
@@ -167,7 +170,7 @@ int main(void)
 
     preset(0UL, 1);
     CHECK(Cm7Bringup_Start(&rep) == 1, "a crystal that does not become ready is fatal");
-    CHECK(rep.fatal == 1u && rep.failed == (1u << CM7B_STAGE_CLOCK) && rep.skipped == (ALL_BITS & ~(1u << CM7B_STAGE_CLOCK)) && rep.ok == 0u, "the clock failed and the rest was skipped");
+    CHECK(rep.fatal == 1u && rep.failed == (1u << CM7B_STAGE_CLOCK) && rep.skipped == (EVERY_BIT & ~(1u << CM7B_STAGE_CLOCK)) && rep.ok == 0u, "the clock failed and the rest was skipped");
     CHECK(gpio_calls == 0u && fdcan_init_calls == 0u && i2c_init_calls == 0u && clock_seen[STUB_CLOCK_GPIOB] == 0u && clock_seen[STUB_CLOCK_I2C4] == 0u, "neither bus was touched");
 
     preset(ALL_READY, 1);

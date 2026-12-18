@@ -55,8 +55,8 @@ static void preset(uint32_t cr, int vos_ready, uint32_t sdsr)
 
 #define ALL_READY (RCC_CR_HSERDY | RCC_CR_PLL1RDY | RCC_CR_PLL2RDY)
 
-/* the two bus stages of the list are not built into this program: they are skipped, which is not a failure */
-#define BUS_BITS ((1u << CM7B_STAGE_STACK_BUS) | (1u << CM7B_STAGE_FRAM))
+/* the other stages of the list (the two buses and the peripherals) are not built into this program: they are skipped, which is not a failure */
+#define BUS_BITS (((1u << CM7B_STAGE_COUNT) - 1u) & ~((1u << CM7B_STAGE_CLOCK) | (1u << CM7B_STAGE_SDRAM)))
 
 int main(void)
 {
@@ -64,7 +64,7 @@ int main(void)
 
     preset(ALL_READY, 1, 0u);
     CHECK(Cm7Bringup_Start(&rep) == 0, "the start-up with everything ready succeeds");
-    CHECK(rep.ok == ((1u << CM7B_STAGE_CLOCK) | (1u << CM7B_STAGE_SDRAM)) && rep.failed == 0u && rep.skipped == BUS_BITS && !rep.fatal, "both stages worked and the two bus stages were skipped");
+    CHECK(rep.ok == ((1u << CM7B_STAGE_CLOCK) | (1u << CM7B_STAGE_SDRAM)) && rep.failed == 0u && rep.skipped == BUS_BITS && !rep.fatal, "both stages worked and the other stages were skipped");
     CHECK(clock_calls == 1u && (stub_fmc1.BTCR[0] & (1UL << 31)) != 0UL, "the memory controller was started after the clock");
     CHECK((stub_rcc.CFGR & 7UL) == RCC_CFGR_SW_PLL1, "the core clock was switched");
 

@@ -1,10 +1,10 @@
 # COMPILE_STM32H745
 
-> **Target hardware.** The board is an STM32H757 with an NVIDIA Jetson Orin NX 16 GB as host, and the Compute Module 5 is the pilot bench. This file keeps the name of the STM32H745 development target that the firmware sources still build for, and what it states about the CM4, the mailbox and the SPI slave describes that code as it is today.
+> **Target hardware.** The board is an STM32H757 (XIH6, TFBGA240) with an NVIDIA Jetson Orin NX 16 GB as host, and the Compute Module 5 is the pilot bench. The firmware sources in `src/mcu_stm32h757/` build for the H757 platform by default (`src/mcu_stm32h757/Common/platform_profile.h`); the STM32H745ZIT6 of the earlier bench is the explicit profile `-DHYDRA_PLATFORM_H745`. The file and the build target (`tools/build_firmware.py h745`, the folder `build/h745/`) keep the name H745, and so do the paths below. The H757 and the H745 are the same dual-core family with the same flash and RAM sizes, so the layout of sections 4 and 5 holds for both; sections 6 and 7 say what exists today on the H757 platform and what has not run on a board.
 
 ```text
 =============================================================================
-COMPILE_STM32H745.md - Building the Kinematic Brain firmware (STM32H745ZIT6, dual-core)
+COMPILE_STM32H745.md - Building the Kinematic Brain firmware (STM32H757XIH6 by default, dual-core; STM32H745ZIT6 as the explicit H745 profile)
 PROJECT: HYDRA-UMC
 AUTHOR: JuanenRac (Electro Hobby 3D) - electrohobby3d@gmail.com
 LICENSE: This document is licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
@@ -18,8 +18,10 @@ a dual-core chip) - this document focuses on what's DIFFERENT for dual-core.
 -----------------------------------------------------------------------------
 1. What you're building - 4 binaries, 1 chip, 2 cores
 -----------------------------------------------------------------------------
-Kinematic Brain (STM32H745ZIT6, LQFP-144, 2 MB flash / 1 MB RAM total,
-Cortex-M7 @ up to 480 MHz + Cortex-M4 @ up to 240 MHz - see
+Kinematic Brain (STM32H757XIH6, TFBGA240 by default; STM32H745ZIT6, LQFP-144 as
+the explicit H745 profile; 2 MB flash / 1 MB RAM total,
+Cortex-M7 @ up to 480 MHz + Cortex-M4 @ up to 240 MHz - the H757 profile
+clocks the CM7 at 400 MHz (HYDRA_CLOCK_SYSCLK_HZ) once its clock stage runs - see
 HYDRA-UMC/docs/architecture.md section 1 and README.md section 5 for this
 board's role):
     - CM7 bootloader:   src/mcu_stm32h757/CM7/boot/ -> HYDRA_KB_CM7_BOOTLOADER.bin/.hex/.elf  (bare-metal)
@@ -115,7 +117,7 @@ see each core's own file):
          (works around a documented errata in that revision's own MPU
          behavior around FreeRTOS's own context switch) - FreeRTOS-Kernel
          does NOT ship a plain non-r0p1 ARM_CM7 port; r0p1 is correct
-         regardless of which exact r0pX silicon this specific STM32H745
+         regardless of which exact r0pX silicon this specific STM32H757 or STM32H745
          actually is, per FreeRTOS's own upstream guidance (the workaround
          is harmless on later revisions too).
     CM4: portable/GCC/ARM_CM4F/port.c - identical port G474 already uses.
@@ -149,8 +151,9 @@ CORE_CM7 set) produces a binary that compiles and links without error but
 targets the wrong core's peripheral/memory map - not something the
 toolchain catches for you, a real mistake worth double-checking.
 
-Only 15 HAL modules compiled today per core (HAL core, Cortex, GPIO, RCC +
-RCC_EX, PWR + PWR_EX, FLASH + FLASH_EX, EXTI, MDMA, FDCAN, IWDG, SPI, HSEM) - same "only what's used" reasoning as G474's own document. The 2
+Only 17 HAL modules compiled today per core (HAL core, Cortex, GPIO, RCC +
+RCC_EX, PWR + PWR_EX, FLASH + FLASH_EX, EXTI, MDMA, FDCAN, IWDG, SPI, HSEM,
+I2C + I2C_EX; HAL_MODULES_H7 in tools/build_firmware.py) - same "only what's used" reasoning as G474's own document. The 2
 cores' HAL object sets are kept in SEPARATE directories
 (build/h745/hal_obj_cm7/, build/h745/hal_obj_cm4/) even though several
 modules compile to functionally similar code for both - never link a CM7
@@ -160,12 +163,16 @@ own document establishes for its own master/slave separation.
 -----------------------------------------------------------------------------
 5. Flash partitioning - per core, per bank
 -----------------------------------------------------------------------------
-CM7 (Flash Bank 1, 0x08000000-0x080FFFFF):
-    0x08000000  Bootloader        64 KB
-    0x08010000  Metadata           4 KB
-    0x08011000  App main slot    476 KB
-    0x08088000  App backup slot  476 KB
-    0x080FF000  Reserved           4 KB
+CM7 (Flash Bank 1, 0x08000000-0x080FFFFF; the flash erases in sectors of
+128 KB, so every boundary is a sector boundary; the numbers are the
+HYDRA_MEM_FLASH_* of src/mcu_stm32h757/Common/platform_profile.h):
+    0x08000000  Bootloader        128 KB (sector 0)
+    0x08020000  Metadata          128 KB (sector 1)
+    0x08040000  App main slot     384 KB (sectors 2-4)
+    0x080A0000  App backup slot   384 KB (sectors 5-7)
+(the application linked with the user interface, STM32H757XIHx_CM7_APP_768K.ld,
+takes 768 KB for the main slot - a decision already taken, see
+docs/H757_MEMORY_MAP.md)
 
 CM4 (Flash Bank 2, 0x08100000-0x081FFFFF): identical split, offset by
 +0x100000 (see src/mcu_stm32h757/CM4/STM32H757XIHx_CM4_APP.ld's own
@@ -174,20 +181,34 @@ header for the exact addresses).
 RAM: CM7 uses D1-domain AXI SRAM (512 KB @ 0x24000000); CM4 uses D2-domain
 SRAM1+2+3 (288 KB @ 0x30000000) - deliberately separate regions so neither
 core's own RAM use can starve the other. D3-domain SRAM4 (64 KB @
-0x38000000) is left unmapped by both cores' linker scripts today, reserved
-for a future CM7<->CM4 shared-memory/IPC-mailbox region once that's
-actually designed - see this document's own section 6.
+0x38000000) is not in either core's linker region: it holds the CM7<->CM4
+mailbox (src/mcu_stm32h757/Common/ipc_mailbox.h, ipc_link.h;
+HYDRA_MEM_SRAM4_MAILBOX_* in the platform profile).
 
-PROPOSED throughout this section, modeled on the same bootloader+app+backup
-philosophy as G474's own split (docs/COMPILE_STM32G474.md section 5) and
-URTC's own proven original - not yet verified against real hardware.
+Modeled on the same bootloader+app+backup philosophy as G474's own split
+(docs/COMPILE_STM32G474.md section 5) and URTC's own proven original - the
+addresses are those of the linker scripts, the sector numbering and the
+dual-bank option byte of the H757 are still to confirm on a board
+(docs/H757_MEMORY_MAP.md).
 
 -----------------------------------------------------------------------------
-6. What dual-core bring-up still needs that this skeleton doesn't have
+6. What dual-core bring-up still needs, and what exists today (H757)
 -----------------------------------------------------------------------------
 This is the single biggest gap between what compiles today and a real
 Kinematic Brain firmware - be aware of it before assuming "it builds" means
-"it's close to working on real silicon":
+"it's close to working on real silicon". Most of what the list below used to
+call missing now exists as code that is OFF as it ships (each behind its own
+HYDRA_* switch, documented in docs/FIRMWARE_SWITCHES.md) and has run only on
+a PC with doubles of the hardware; the default images are unchanged:
+  - the start-up of the CM7 as one list of stages (CM7/Cm7Bringup.c,
+    HYDRA_CM7_BRINGUP): the clock (RccCm7, required), the SDRAM, FDCAN1 and the
+    F-RAM bus, then ADC1-3, the DAC (at 0 V), I2C1-3, SPI6, the USB host,
+    the DSI host, the hash unit and the cycle counter; each stage is built
+    only when the switch of its own unit is on (bench rows 42 to 49);
+  - the gateway of the CM7 (CM7/GatewayCm7.c, HYDRA_GATEWAY_CM7): host link
+    on SPI3, the mailbox with the CM4 and the stack bus;
+  - the interface task and its display chain (UiTask.c, DisplayLtdc.c).
+What is still open, point by point:
 
   - CM4 boot release: depending on the chip's own BCM4 option byte, CM4
     either boots on its own automatically (matches the
@@ -196,27 +217,34 @@ Kinematic Brain firmware - be aware of it before assuming "it builds" means
     HAL_RCCEx_ReleaseCortexM4 sequence) - this skeleton assumes the former
     and never touches the latter API at all. Confirm which the real board
     is configured for before assuming CM4 boots unattended.
-  - HSEM (hardware semaphore peripheral): the normal mechanism for
-    CM7<->CM4 synchronization (e.g. "don't touch shared SRAM4 until the
-    other core signals it's safe") - not initialized or used anywhere in
-    this skeleton.
+  - HSEM (hardware semaphore peripheral): the mailbox in SRAM4 is guarded
+    by a protocol of 4 semaphores with an owner core each
+    (Common/ipc_link.h, ipc_mailbox.h; the CM7 enables the HSEM clock in
+    its main when the gateway is on); the protocol is tested on a PC
+    only, not between two real cores.
   - I/D-cache: SCB_EnableICache()/SCB_EnableDCache() on CM7 - left off for
     this first smoke test's simplicity, but matters a lot for real
     performance and for correctness around any DMA/peripheral shared memory
     (cache coherency) once real motion-engine code lands.
-  - Real clock tree (HSE + PLL1 to 480 MHz CM7 / 240 MHz CM4, with the
-    correct D1/D2/D3 domain voltage scaling) - both cores currently run at
-    HSI reset defaults.
-  - The actual SPI1 slave-mode IPC to the CM5 (README.md section 10) and
-    the Tier-0 SPI-OTA bootloader protocol (docs/architecture.md section 3)
-    - neither exists in this skeleton's bootloader or app code yet, both
-    currently just jump straight from bootloader to app unconditionally.
+  - Real clock tree: CM7/RccCm7.c (HYDRA_RCC_CM7, off as it ships) raises the
+    voltage scale and sets HSE + PLL1 to 400 MHz SYSCLK and PLL2 for the
+    FDCAN kernel clock (Common/clock_tree.h, clock_config.h); until a build
+    switches it on, both cores still run at the HSI reset defaults, and the
+    real tick of the scheduler (configCPU_CLOCK_HZ) follows the clock of the
+    reset. Not run on a board (bench row 42).
+  - The link to the host: the bootloaders implement the SPI-OTA frame
+    protocol (docs/CANBUS_STM32H745.md sections 1 and 2; on the H745
+    profile the CM4 is the SPI1 slave of the CM5). On the H757 the board is
+    the SPI master on SPI3 (CM7/HostLinkSpi3.c, docs/H757_HOST_LINK_TRANSPORT.md)
+    and the Jetson end of that link does not exist yet; the READY line is
+    not in the schematic. None of it ran against a real host.
   - Each core starts its OWN FreeRTOS scheduler independently
     (vTaskStartScheduler() in each core's own main()) - there's no
     coordination between the two "go live" moments today (e.g. CM7 waiting
     for confirmation CM4 is also up before starting real motion tasks) -
-    another thing HSEM-based sync (above) would need to cover once real
-    tasks replace vBlinkTask in both.
+    the semaphores above would have to cover it once real tasks replace
+    vBlinkTask in both; the CM7 main starts the gateway and the interface
+    task only when their switches are on.
 
 None of this blocks compiling or verifying the toolchain/linker setup
 itself (that's what this document and tools/build_firmware.py both already
@@ -230,6 +258,10 @@ Last verified: all 4 binaries (2 bare-metal bootloaders, 2 FreeRTOS
 applications) build cleanly, 0 warnings, 0 errors, via a full --clean
 rebuild (`python3 tools/build_firmware.py --clean h745`), and via a combined
 `python3 tools/build_firmware.py --clean all` alongside the G474 target in the same run.
+The target keeps the name h745 and builds the sources of src/mcu_stm32h757/ for the
+H757 platform by default; the explicit H745 profile is built with
+-DHYDRA_PLATFORM_H745. Whether the images run on a board is a bench question
+(docs/BENCH_TESTS.md): nothing in this document was run on one.
 =============================================================================
 END OF FILE
 =============================================================================

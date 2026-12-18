@@ -489,6 +489,29 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "cm7_bringup_stages host logic tests passed",
+            "host_tests_cm7_bringup_stages",
+            "test_cm7_bringup_stages",
+            ["tests/stubs/h7bringupall", "src/mcu_stm32h757/CM7", H757_COMMON],
+            [
+                "-DHYDRA_PLATFORM_H757",
+                "-DHYDRA_CM7_BRINGUP=1",
+                "-DHYDRA_RCC_CM7=1",
+                "-DHYDRA_SDRAM_FMC=1",
+                "-DHYDRA_ADC_CM7=1",
+                "-DHYDRA_DAC_CM7=1",
+                "-DHYDRA_I2C_BUSES_CM7=1",
+                "-DHYDRA_TMC_CARD_SPI6=1",
+                "-DHYDRA_USB_HOST_CM7=1",
+                "-DHYDRA_DSI_HOST=1",
+                "-DHYDRA_PIN_HASH_CM7=1",
+                "-DHYDRA_PIN_BENCH_CM7=1",
+            ],
+            sources=("src/mcu_stm32h757/CM7/Cm7Bringup.c",),
+        )
+    )
+    cases.append(
+        _t(
             "gateway_cm7 host logic tests passed",
             "host_tests_gateway_cm7",
             "test_gateway_cm7",
@@ -1716,6 +1739,18 @@ class Stage2:
             r.ok("CM7 list of start-up stages with the stack bus and the F-RAM bus compiles for the H757 platform")
         else:
             r.fail("CM7 list of start-up stages with the stack bus and the F-RAM bus does NOT compile for the H757 platform - see errors above")
+            failed = True
+        alls_obj = f"{h7}/cm7_bringup_stages_h757_check_obj"
+        self.makedirs(alls_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_SDRAM_FMC=1", "-DHYDRA_ADC_CM7=1", "-DHYDRA_DAC_CM7=1", "-DHYDRA_I2C_BUSES_CM7=1",
+            "-DHYDRA_TMC_CARD_SPI6=1", "-DHYDRA_USB_HOST_CM7=1", "-DHYDRA_DSI_HOST=1", "-DHYDRA_PIN_HASH_CM7=1", "-DHYDRA_PIN_BENCH_CM7=1",
+            f"-I{root}/src/mcu_stm32h757/CM7", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/Cm7Bringup.c", "-o", f"{alls_obj}/Cm7Bringup.o",
+        ) == 0:
+            r.ok("CM7 list of start-up stages with the peripheral stages compiles for the H757 platform")
+        else:
+            r.fail("CM7 list of start-up stages with the peripheral stages does NOT compile for the H757 platform - see errors above")
             failed = True
         gwc_obj = f"{h7}/cm7_gateway_cm7_h757_check_obj"
         self.makedirs(gwc_obj)
