@@ -10,6 +10,7 @@
 #ifndef HYDRA_UMC_HOST_STUB_LVGL_SCREENS_H
 #define HYDRA_UMC_HOST_STUB_LVGL_SCREENS_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct lv_obj_t lv_obj_t;
@@ -44,8 +45,9 @@ void lv_obj_set_pos(lv_obj_t *obj, int32_t x, int32_t y);
 void lv_obj_set_size(lv_obj_t *obj, int32_t w, int32_t h);
 void lv_obj_set_width(lv_obj_t *obj, int32_t w);
 void lv_obj_align(lv_obj_t *obj, lv_align_t align, int32_t x_ofs, int32_t y_ofs);
-void lv_obj_add_flag(lv_obj_t *obj, lv_obj_flag_t flag);
-void lv_obj_remove_flag(lv_obj_t *obj, lv_obj_flag_t flag);
+void lv_obj_set_hidden(lv_obj_t *obj, bool en);
+void lv_obj_set_clickable(lv_obj_t *obj, bool en);
+void lv_obj_set_scrollable(lv_obj_t *obj, bool en);
 lv_event_dsc_t *lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t cb, lv_event_code_t filter, void *user_data);
 lv_event_code_t lv_event_get_code(lv_event_t *e);
 void *lv_event_get_user_data(lv_event_t *e);

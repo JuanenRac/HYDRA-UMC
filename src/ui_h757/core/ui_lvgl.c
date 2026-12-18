@@ -216,9 +216,9 @@ static void uilv_hide(lv_obj_t *obj, int hide)
 {
     if (obj == NULL) return;
     if (hide != 0) {
-        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(obj, true);
     } else {
-        lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(obj, false);
     }
 }
 
@@ -226,7 +226,7 @@ static lv_obj_t *uilv_box(lv_obj_t *parent, const UiLvglSpec *sp, unsigned radiu
 {
     lv_obj_t *box = lv_obj_create(parent);
     if (box == NULL) return NULL;
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(box, false);
     lv_obj_set_pos(box, sp->x, sp->y);
     lv_obj_set_size(box, sp->w, sp->h);
     lv_obj_set_style_pad_all(box, 0, 0);
@@ -242,7 +242,7 @@ static lv_obj_t *uilv_label(const UiLvgl *ui, lv_obj_t *parent, unsigned font, i
 {
     lv_obj_t *label = lv_label_create(parent);
     if (label == NULL) return NULL;
-    lv_obj_remove_flag(label, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(label, false);
     lv_obj_set_width(label, width > 0 ? width : 1);
     if (font < UILV_FONT_COUNT && ui->ports.fonts[font] != NULL) lv_obj_set_style_text_font(label, ui->ports.fonts[font], 0);
     lv_obj_set_style_text_align(label, centre != 0 ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_LEFT, 0);
@@ -268,15 +268,15 @@ int UiLvgl_Container(UiLvgl *ui, unsigned screen)
     if (ui == NULL || ui->root == NULL || screen >= UI_SCREEN_TABLE_COUNT) return UILV_E_ARG;
     box = lv_obj_create(ui->root);
     if (box == NULL) return UILV_E_CREATE;
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_clickable(box, false);
     lv_obj_set_pos(box, 0, 0);
     lv_obj_set_size(box, UI_FRAME_WIDTH, UI_FRAME_HEIGHT);
     lv_obj_set_style_pad_all(box, 0, 0);
     lv_obj_set_style_radius(box, 0, 0);
     lv_obj_set_style_border_width(box, 0, 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
-    lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(box, true);
     ui->screen_box[screen] = box;
     return UILV_OK;
 }
@@ -313,8 +313,8 @@ static int uilv_make_tab(UiLvgl *ui, UiLvglWidget *w)
     w->text = uilv_label(ui, w->box, UILV_FONT_TAB, (int)sp->w - 2 * UILV_TEXT_PAD, 1, LV_ALIGN_CENTER, 0, 0);
     w->mark = lv_obj_create(w->box);
     if (w->text == NULL || w->mark == NULL) return UILV_E_CREATE;
-    lv_obj_remove_flag(w->mark, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(w->mark, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(w->mark, false);
+    lv_obj_set_clickable(w->mark, false);
     lv_obj_set_pos(w->mark, 0, (int32_t)sp->h - UILV_TAB_BAR);
     lv_obj_set_size(w->mark, sp->w, UILV_TAB_BAR);
     lv_obj_set_style_pad_all(w->mark, 0, 0);
@@ -322,7 +322,7 @@ static int uilv_make_tab(UiLvgl *ui, UiLvglWidget *w)
     lv_obj_set_style_border_width(w->mark, 0, 0);
     lv_obj_set_style_bg_color(w->mark, lv_color_hex(UILV_C_WARN), 0);
     lv_obj_set_style_bg_opa(w->mark, LV_OPA_COVER, 0);
-    lv_obj_add_flag(w->mark, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(w->mark, true);
     return UILV_OK;
 }
 
@@ -334,8 +334,8 @@ static int uilv_make_toggle(UiLvgl *ui, UiLvglWidget *w)
     w->cap = uilv_label(ui, w->box, UILV_FONT_LABEL, room, 0, LV_ALIGN_LEFT_MID, UILV_TOGGLE_PAD, (int)(sp->h / 3u));
     w->mark = lv_obj_create(w->box);
     if (w->text == NULL || w->cap == NULL || w->mark == NULL) return UILV_E_CREATE;
-    lv_obj_remove_flag(w->mark, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(w->mark, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(w->mark, false);
+    lv_obj_set_clickable(w->mark, false);
     lv_obj_set_size(w->mark, 110, 44);
     lv_obj_align(w->mark, LV_ALIGN_RIGHT_MID, -20, 0);
     lv_obj_set_style_pad_all(w->mark, 0, 0);
@@ -358,8 +358,8 @@ static int uilv_make_list(UiLvgl *ui, UiLvglWidget *w)
                                 UILV_ALARM_ROW_HEIGHT, UI_NO_TEXT, UI_NO_TEXT, UI_NO_TEXT, UI_NO_SIGNAL, UI_NO_SIGNAL, UI_NO_ACTION_ID, 0, UILV_TM_NONE, UILV_GLOBAL};
         ui->alarm_box[r] = uilv_box(w->box, &row, UILV_ALARM_ROW_RADIUS, 0u, UILV_C_SURFACE, 0);
         if (ui->alarm_box[r] == NULL) return UILV_E_CREATE;
-        lv_obj_remove_flag(ui->alarm_box[r], LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_flag(ui->alarm_box[r], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_clickable(ui->alarm_box[r], false);
+        lv_obj_set_hidden(ui->alarm_box[r], true);
         ui->alarm_text[r] = uilv_label(ui, ui->alarm_box[r], UILV_FONT_BUTTON, (int)row.w - 2 * UILV_VALUE_PAD, 0, LV_ALIGN_LEFT_MID, UILV_VALUE_PAD, 0);
         if (ui->alarm_text[r] == NULL) return UILV_E_CREATE;
     }
@@ -371,9 +371,9 @@ static int uilv_make_image(UiLvgl *ui, UiLvglWidget *w)
     w->text = uilv_label(ui, w->box, UILV_FONT_LABEL, (int)w->spec.w - 2 * UILV_VALUE_PAD, 0, LV_ALIGN_TOP_LEFT, UILV_VALUE_PAD, 4);
     w->mark = lv_image_create(w->box);
     if (w->text == NULL || w->mark == NULL) return UILV_E_CREATE;
-    lv_obj_remove_flag(w->mark, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(w->mark, false);
     lv_obj_align(w->mark, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_add_flag(w->mark, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(w->mark, true);
     ui->image_obj = w->mark;
     return UILV_OK;
 }
@@ -416,7 +416,7 @@ int UiLvgl_Make(UiLvgl *ui, unsigned slot, lv_obj_t *parent, unsigned kind, cons
     if (sp->action != UI_NO_ACTION_ID) {
         (void)lv_obj_add_event_cb(w->box, uilv_event, LV_EVENT_ALL, w);
     } else {
-        lv_obj_remove_flag(w->box, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_clickable(w->box, false);
     }
     return UILV_OK;
 }
@@ -429,7 +429,7 @@ int UiLvgl_Build(UiLvgl *ui, const UiLvglPorts *ports)
     ui->shown = 255u;
     ui->root = lv_obj_create(NULL);
     if (ui->root == NULL) return UILV_E_CREATE;
-    lv_obj_remove_flag(ui->root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(ui->root, false);
     lv_obj_set_style_pad_all(ui->root, 0, 0);
     lv_obj_set_style_bg_color(ui->root, lv_color_hex(UILV_C_BACKGROUND), 0);
     lv_obj_set_style_bg_opa(ui->root, LV_OPA_COVER, 0);

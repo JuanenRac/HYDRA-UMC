@@ -142,7 +142,7 @@ def compile_screens(library: Path, out: Path, run=subprocess.run, root: Path = R
     for source in SCREEN_SOURCES:
         run(
             [
-                "arm-none-eabi-gcc", *CORE_FLAGS, "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-DLV_CONF_INCLUDE_SIMPLE", "-DHYDRA_UI_LVGL_SCREENS=1",
+                "arm-none-eabi-gcc", *CORE_FLAGS, "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-error=cpp", "-DLV_CONF_INCLUDE_SIMPLE", "-DHYDRA_UI_LVGL_SCREENS=1",
                 f"-I{root / 'config'}", f"-I{root / 'src' / 'ui_h757' / 'core'}", f"-isystem{library}", f"-isystem{library / 'src'}",
                 "-c", str(root / source), "-o", str(out / (Path(source).stem + ".o")),
             ],

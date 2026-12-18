@@ -81,8 +81,9 @@ void lv_obj_set_pos(lv_obj_t *o, int32_t x, int32_t y) { o->x = x; o->y = y; }
 void lv_obj_set_size(lv_obj_t *o, int32_t w, int32_t h) { o->w = w; o->h = h; }
 void lv_obj_set_width(lv_obj_t *o, int32_t w) { o->w = w; }
 void lv_obj_align(lv_obj_t *o, lv_align_t a, int32_t x, int32_t y) { o->align = a; o->align_x = x; o->align_y = y; }
-void lv_obj_add_flag(lv_obj_t *o, lv_obj_flag_t f) { o->flags |= (unsigned)f; }
-void lv_obj_remove_flag(lv_obj_t *o, lv_obj_flag_t f) { o->flags &= ~(unsigned)f; }
+void lv_obj_set_hidden(lv_obj_t *o, bool en) { if (en) o->flags |= LV_OBJ_FLAG_HIDDEN; else o->flags &= ~(unsigned)LV_OBJ_FLAG_HIDDEN; }
+void lv_obj_set_clickable(lv_obj_t *o, bool en) { if (en) o->flags |= LV_OBJ_FLAG_CLICKABLE; else o->flags &= ~(unsigned)LV_OBJ_FLAG_CLICKABLE; }
+void lv_obj_set_scrollable(lv_obj_t *o, bool en) { if (en) o->flags |= LV_OBJ_FLAG_SCROLLABLE; else o->flags &= ~(unsigned)LV_OBJ_FLAG_SCROLLABLE; }
 lv_event_dsc_t *lv_obj_add_event_cb(lv_obj_t *o, lv_event_cb_t cb, lv_event_code_t filter, void *user)
 {
     (void)filter;
