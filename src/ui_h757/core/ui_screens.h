@@ -219,6 +219,7 @@ static const ui_widget_t ui_widgets_unlock[16] = {
     {1040, 476, 216, 96, UI_WK_BUTTON, 255, 255, 12, 0, 65535, 65535, 0}, /* pin_close */
 };
 
+#define UI_WIDGET_TOTAL 68 /* the global widgets and those of every screen */
 #define UI_SCREEN_TABLE_COUNT 9
 static const ui_screen_t ui_screens[UI_SCREEN_TABLE_COUNT] = {
     {0, 0, 7, ui_widgets_dashboard}, /* dashboard */

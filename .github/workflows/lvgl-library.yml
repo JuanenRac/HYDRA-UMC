@@ -16,6 +16,11 @@ on:
       - "config/lvgl.cfg"
       - "config/lv_conf.h"
       - "tools/lvgl_pin.py"
+      - "src/ui_h757/core/ui_lvgl.c"
+      - "src/ui_h757/core/ui_lvgl.h"
+      - "src/ui_h757/core/ui_lvgl_screens.c"
+      - "src/ui_h757/core/ui_lvgl_config.h"
+      - "config/ui_lvgl.cfg"
       - ".github/workflows/lvgl-library.yml"
   push:
     branches:
@@ -24,6 +29,11 @@ on:
       - "config/lvgl.cfg"
       - "config/lv_conf.h"
       - "tools/lvgl_pin.py"
+      - "src/ui_h757/core/ui_lvgl.c"
+      - "src/ui_h757/core/ui_lvgl.h"
+      - "src/ui_h757/core/ui_lvgl_screens.c"
+      - "src/ui_h757/core/ui_lvgl_config.h"
+      - "config/ui_lvgl.cfg"
       - ".github/workflows/lvgl-library.yml"
 
 permissions:
@@ -58,3 +68,6 @@ jobs:
 
       - name: Compile the library and check the flash budget
         run: python tools/lvgl_pin.py --compile "$RUNNER_TEMP/lvgl" "$RUNNER_TEMP/lvgl-objects"
+
+      - name: Compile the screens of the interface against the real headers
+        run: python tools/lvgl_pin.py --compile-screens "$RUNNER_TEMP/lvgl" "$RUNNER_TEMP/lvgl-screens"
