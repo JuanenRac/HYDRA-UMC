@@ -10,6 +10,7 @@ checks what it takes of the flash against the budget of the file. Evidence: simu
     python tools/lvgl_pin.py --check
     python tools/lvgl_pin.py --fetch DIR
     python tools/lvgl_pin.py --compile DIR OUT
+    python tools/lvgl_pin.py --compile-screens DIR OUT
 """
 from __future__ import annotations
 
@@ -26,6 +27,8 @@ SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 TAG_RE = re.compile(r"^v9\.\d+\.\d+$")
 REPOSITORY = "https://github.com/lvgl/lvgl"
 CORE_FLAGS = ["-mcpu=cortex-m7", "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-Os", "-ffunction-sections", "-fdata-sections", "-Wno-unused-parameter"]
+# The two units of the LVGL screens of the interface, compiled against the real headers of the library with the switch on (the host test builds them against a double).
+SCREEN_SOURCES = ("src/ui_h757/core/ui_lvgl.c", "src/ui_h757/core/ui_lvgl_screens.c")
 VENDORED_NAMES = {"lvgl.h", "lv_version.h", "lv_conf_internal.h", "lv_obj.c", "lv_timer.c"}
 
 
@@ -131,11 +134,29 @@ def compile_library(cfg: dict, library: Path, out: Path, run=subprocess.run, roo
     return sizes
 
 
+def compile_screens(library: Path, out: Path, run=subprocess.run, root: Path = ROOT) -> int:
+    """Compiles the LVGL screens of the interface for the Cortex-M7 against the headers of the pinned library, the switch on and every warning an error. The headers of the library are
+    system headers, so only our own code is judged. Returns how many units were compiled; the objects are not linked into anything."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    for source in SCREEN_SOURCES:
+        run(
+            [
+                "arm-none-eabi-gcc", *CORE_FLAGS, "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-DLV_CONF_INCLUDE_SIMPLE", "-DHYDRA_UI_LVGL_SCREENS=1",
+                f"-I{root / 'config'}", f"-I{root / 'src' / 'ui_h757' / 'core'}", f"-isystem{library}", f"-isystem{library / 'src'}",
+                "-c", str(root / source), "-o", str(out / (Path(source).stem + ".o")),
+            ],
+            check=True,
+        )
+    return len(SCREEN_SOURCES)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="check the pin and that no file of the library is in the repository")
     parser.add_argument("--fetch", metavar="DIR", help="fetch the pinned commit into an empty folder outside the repository")
     parser.add_argument("--compile", nargs=2, metavar=("DIR", "OUT"), help="compile the library fetched in DIR for the Cortex-M7 into OUT and check the flash budget")
+    parser.add_argument("--compile-screens", nargs=2, metavar=("DIR", "OUT"), help="compile the LVGL screens of the interface against the library fetched in DIR into OUT")
     args = parser.parse_args(argv)
     cfg = load_config()
     if args.check:
@@ -149,7 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.compile:
         sizes = compile_library(cfg, Path(args.compile[0]), Path(args.compile[1]))
         print(f"LVGL_COMPILE=PASS objects={sizes['objects']} flash={sizes['flash']} bss={sizes['bss']} budget={cfg['flash_budget_bytes']}")
-    if not (args.check or args.fetch or args.compile):
+    if args.compile_screens:
+        units = compile_screens(Path(args.compile_screens[0]), Path(args.compile_screens[1]))
+        print(f"LVGL_SCREENS=PASS units={units}")
+    if not (args.check or args.fetch or args.compile or args.compile_screens):
         parser.print_help()
         return 2
     return 0

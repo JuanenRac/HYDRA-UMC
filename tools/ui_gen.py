@@ -10,8 +10,8 @@
     python tools/ui_gen.py --check   exit 1 when a file is not what the data says
 
 Files: src/ui_h757/core/ui_config.h (config/ui.cfg), src/ui_h757/core/ui_texts.h (src/ui_h757/spec/i18n.json, the eight languages), src/ui_h757/core/ui_screens.h (src/ui_h757/spec/ui_spec.json: the signals, the
-actions and the widgets of every screen) and src/ui_h757/test/ui_core_vectors.h (src/ui_h757/spec/scenarios.json replayed through tools/ui_model.py: the input and the expected trace of
-every step). Evidence: simulator; nothing here has run on a board."""
+actions and the widgets of every screen), src/ui_h757/test/ui_core_vectors.h (src/ui_h757/spec/scenarios.json replayed through tools/ui_model.py: the input and the expected trace of
+every step), and the LVGL screens of tools/ui_lvgl_gen.py: src/ui_h757/core/ui_lvgl_config.h (config/ui_lvgl.cfg), src/ui_h757/core/ui_lvgl_screens.c and src/ui_h757/test/ui_lvgl_vectors.h. Evidence: simulator; nothing here has run on a board."""
 from __future__ import annotations
 
 import argparse
@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ui_model as model  # noqa: E402
 import ui_gen_io  # noqa: E402
+import ui_lvgl_gen  # noqa: E402
 import ui_spec  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -142,7 +143,8 @@ def render_screens(spec: dict, i18n: dict) -> str:
         lines.append(f"static const ui_widget_t ui_widgets_{screen['id']}[{len(screen['widgets'])}] = {{")
         lines += [widget(w) for w in screen["widgets"]]
         lines += ["};", ""]
-    lines += [f"#define UI_SCREEN_TABLE_COUNT {len(spec['screens'])}", "static const ui_screen_t ui_screens[UI_SCREEN_TABLE_COUNT] = {"]
+    total = len(spec["global_widgets"]) + sum(len(screen["widgets"]) for screen in spec["screens"])
+    lines += [f"#define UI_WIDGET_TOTAL {total} /* the global widgets and those of every screen */", f"#define UI_SCREEN_TABLE_COUNT {len(spec['screens'])}", "static const ui_screen_t ui_screens[UI_SCREEN_TABLE_COUNT] = {"]
     for screen in spec["screens"]:
         lines.append("    {%d, %d, %d, ui_widgets_%s}, /* %s */" % (text_index[screen["title_key"]], int(screen["needs_jetson"]), len(screen["widgets"]), screen["id"], screen["id"]))
     lines += ["};", "", "#endif /* UI_SCREENS_H */", ""]
@@ -191,6 +193,7 @@ def render_vectors() -> str:
 
 def outputs() -> dict[Path, str]:
     spec, i18n = ui_spec.load_spec(), ui_spec.load_i18n()
+    lvgl_cfg = ui_lvgl_gen.load_config()
     return {
         ROOT / "src" / "ui_h757" / "core" / "ui_config.h": render_config(),
         ROOT / "src" / "ui_h757" / "core" / "ui_texts.h": render_texts(i18n),
@@ -198,6 +201,9 @@ def outputs() -> dict[Path, str]:
         ROOT / "src" / "ui_h757" / "test" / "ui_core_vectors.h": render_vectors(),
         ROOT / "src" / "ui_h757" / "test" / "ui_pin_vectors.h": ui_gen_io.render_pin_vectors(),
         ROOT / "src" / "ui_h757" / "test" / "ui_link_vectors.h": ui_gen_io.render_link_vectors(),
+        ROOT / "src" / "ui_h757" / "core" / "ui_lvgl_config.h": ui_lvgl_gen.render_config(spec, i18n, lvgl_cfg),
+        ROOT / "src" / "ui_h757" / "core" / "ui_lvgl_screens.c": ui_lvgl_gen.render_screens(spec, i18n),
+        ROOT / "src" / "ui_h757" / "test" / "ui_lvgl_vectors.h": ui_lvgl_gen.render_vectors(spec, i18n, lvgl_cfg),
     }
 
 

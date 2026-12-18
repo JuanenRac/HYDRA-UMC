@@ -167,6 +167,8 @@ def table() -> list[HostTest]:
         HostTest("ui_glue", "tests/test_ui_glue.c", (f"{H7}/Common",)),
         HostTest("ui_task", "tests/test_ui_task.c", ("tests/stubs/ui_library", f"{H7}/CM7", f"{H7}/Common",), defines=("HYDRA_UI_TASK=1", "HYDRA_UI_LIBRARY_DOUBLE=1"),
                  extra_sources=(f"{H7}/CM7/UiTask.c",)),
+        HostTest("ui_lvgl", "tests/test_ui_lvgl.c", ("tests/stubs/ui_screens_library", "src/ui_h757/core", "src/ui_h757/test"), defines=("HYDRA_UI_LVGL_SCREENS=1", "HYDRA_UI_LIBRARY_DOUBLE=1"),
+                 extra_sources=("src/ui_h757/core/ui_lvgl.c", "src/ui_h757/core/ui_lvgl_screens.c", "src/ui_h757/core/ui_core.c")),
         HostTest("clock_config@h757", "tests/test_clock_config.c", (f"{H7}/Common", "tests"), defines=("HYDRA_PLATFORM_H757",)),
         HostTest("nor_flash@h757", "tests/test_nor_flash.c", (f"{H7}/Common",), defines=("HYDRA_PLATFORM_H757",)),
         HostTest("nor_backup_glue@h757", "tests/test_nor_backup_glue.c", (f"{H7}/Common",), defines=("HYDRA_PLATFORM_H757",)),

@@ -404,6 +404,16 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "ui_lvgl host logic tests passed",
+            "host_tests_ui_lvgl",
+            "test_ui_lvgl",
+            ["tests/stubs/ui_screens_library", "src/ui_h757/core", "src/ui_h757/test"],
+            ["-DHYDRA_UI_LVGL_SCREENS=1", "-DHYDRA_UI_LIBRARY_DOUBLE=1"],
+            sources=("src/ui_h757/core/ui_lvgl.c", "src/ui_h757/core/ui_lvgl_screens.c", "src/ui_h757/core/ui_core.c"),
+        )
+    )
+    cases.append(
+        _t(
             "dsi_host host logic tests passed",
             "host_tests_dsi_host",
             "test_dsi_host",

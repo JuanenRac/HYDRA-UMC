@@ -157,6 +157,20 @@ class Compile(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 lp.compile_library(GOOD, Path(folder) / "lib", Path(folder) / "out", run=self.runner(self.SIZE, []))
 
+    def test_the_screens_are_compiled_against_the_library_headers_with_every_warning_an_error(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as folder:
+            units = lp.compile_screens(Path(folder) / "lib", Path(folder) / "out", run=self.runner("", calls))
+            self.assertEqual(units, 2)
+            self.assertTrue((Path(folder) / "out").is_dir())
+        self.assertEqual([Path(c[-3]).name for c in calls], ["ui_lvgl.c", "ui_lvgl_screens.c"])
+        for command in calls:
+            self.assertEqual(command[0], "arm-none-eabi-gcc")
+            for flag in ("-mcpu=cortex-m7", "-Werror", "-Wall", "-Wextra", "-DHYDRA_UI_LVGL_SCREENS=1", "-DLV_CONF_INCLUDE_SIMPLE", f"-I{ROOT / 'config'}"):
+                self.assertIn(flag, command)
+            self.assertTrue(any(arg.startswith("-isystem") and arg.endswith("lib") for arg in command), "the headers of the library are system headers")
+            self.assertFalse(any(arg == f"-I{Path(command[-1]).parent}" for arg in command))
+
     def test_the_command_line(self):
         self.assertEqual(lp.main(["--check"]), 0)
         self.assertEqual(lp.main([]), 2)
@@ -175,6 +189,7 @@ class WorkflowText(unittest.TestCase):
         self.assertIn("permissions:\n  contents: read", WORKFLOW)
         self.assertIn('--fetch "$RUNNER_TEMP/lvgl"', WORKFLOW)
         self.assertIn('--compile "$RUNNER_TEMP/lvgl"', WORKFLOW)
+        self.assertIn('--compile-screens "$RUNNER_TEMP/lvgl"', WORKFLOW)
         self.assertNotIn("secrets.", WORKFLOW)
         self.assertNotIn("inputs.", WORKFLOW)
         self.assertIn("persist-credentials: false", WORKFLOW)
