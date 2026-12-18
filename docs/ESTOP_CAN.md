@@ -158,6 +158,17 @@ an opened contact or a failed pull reads as the stop level.
 
 Nothing of this has run on a board; the debounce and the decision are checked on the host (`tests/test_estop_input.c`).
 
+## Who sends the frames on the H757 board (two channels, off as it ships)
+
+On the H757 board the CM7 owns FDCAN1, so the frames of this page (`TRIP`, `ALIVE`, `RELEASE`) are put on the stack bus by the CM7, with the decision about the stop kept by the CM4. The decision of the owner is that the CM7 emits them over **two channels** and that any failure of the mailbox keeps the stop (`src/mcu_stm32h757/Common/estop_link.h`, switch `HYDRA_CM4_MAILBOX_SERVER` for the CM4 half):
+
+- **Mailbox channel.** Every 10 ms the CM7 asks the CM4 for its state (frame type `0x30` of the mailbox) and the CM4 answers (`0x31`) with a flag that says whether running is permitted, the number of the query it answers, a counter that moves on every answer, the reason of its last stop and the slots a release has to be confirmed by. Both frames are sealed by the mailbox and carry a check byte of their own.
+- **Line channel.** A GPIO driven by the CM4 and read by the CM7: high means running is permitted, low (or not driven) means stopped. The pin comes from the netlist of the board and has no default (`HYDRA_ESTOP_LINE_CM4_PORT`, `HYDRA_ESTOP_LINE_CM4_PIN`, `HYDRA_ESTOP_LINE_CM4_CLOCK_ENABLE`).
+
+The CM7 lets the stack run only while both channels permit it, the answer of the mailbox is fresh (40 ms, shorter than the 100 ms after which a board latches on the silence of the heartbeat), its counter moved, and the line agrees. Anything else stops the stack at once with a `TRIP`: a CM4 that does not answer (reason `CONTROLLER`), a damaged, frozen or replayed answer, a damaged command, a mailbox that cannot post, a line that is low while the mailbox says running (reason `HARDWARE`), or the CM4 itself saying stopped (its own reason). A stack stopped stays stopped: a release is started only after a person asked for it through the CM4 (frame type `0x33`, with the slot mask and its complement), both channels agree, and every expected board answers `READY` on `ESTOP_STATE`, exactly as in the rules above, and a release that failed is not repeated until a person asks again. A frame that cannot be sent leaves the boards to latch on the silence, which is the same stop. The CM4 starts stopped, stops on a `TRIP` command (`0x32`) or on any query or command of the stop that is not well formed, and takes the stop of the CM7.
+
+Open, and kept at the conservative value: the pin of the line (a netlist fact), the task of the CM7 that runs the emitter and the receive filter that hands it the `ESTOP_STATE` frames of the boards (until then nothing runs the emitter and a build with the CM4 server on emits no heartbeat, which the boards treat as a stop), and the timing, which is checked on the bench (row 51 of `docs/BENCH_TESTS.md`). Nothing of this has run on a board.
+
 ## Related
 
 - `docs/bus_contract.json`, `tools/estop_can.py`, `tools/can_ids.py` (`ESTOP_STATE`), `tests/estop_vectors.json`, `tests/test_estop_contract.py`

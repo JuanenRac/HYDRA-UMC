@@ -283,6 +283,8 @@ def host_cases(root: str) -> list[Case]:
                 [f"-DHYDRA_IPC_REQUIRE_CRC={n}"],
             )
         )
+    cases.append(_t("ipc_server host logic tests passed", "host_tests_ipc_server", "test_ipc_server", [H757_COMMON, CM4], ["-DHYDRA_PLATFORM_H757"]))
+    cases.append(_t("estop_link host logic tests passed", "host_tests_estop_link", "test_estop_link", [H757_COMMON, CM4], ["-DHYDRA_PLATFORM_H757"]))
     app_flags = {
         0: ["-DHYDRA_FDCAN_KERNEL_CLOCK_EXPLICIT=0"],
         1: [
@@ -1484,6 +1486,20 @@ class Stage2:
             r.ok("SpiApp.c compiles with the F-RAM driver on (I2C4, FM24CL64B)")
         else:
             self.finish_failure("SpiApp.c does not compile with the F-RAM driver on")
+        mailbox_server = [
+            "-DHYDRA_PLATFORM_H757", "-DHYDRA_CM4_MAILBOX_SERVER=1", "-DHYDRA_ESTOP_LINE_CM4_PORT=GPIOK", "-DHYDRA_ESTOP_LINE_CM4_PIN=GPIO_PIN_0",
+            "-DHYDRA_ESTOP_LINE_CM4_CLOCK_ENABLE=__HAL_RCC_GPIOK_CLK_ENABLE()",
+        ]
+        if self.gcc(app, *mailbox_server, f"-I{src}", f"-I{src}/boot", *self.common_inc, "-x", "c", "-c", f"{src}/IpcServer.c", "-o", f"{h7}/cm4_app_check/IpcServer.o") == 0:
+            r.ok("IpcServer.c compiles with the mailbox server on (the CM4 as the backend of the CM7 gateway, with the line of the stop)")
+        else:
+            self.finish_failure("IpcServer.c does not compile with the mailbox server on")
+        if self.gcc(
+            app, *mailbox_server, f"-I{src}", f"-I{src}/boot", *self.common_inc, "-x", "c", "-c", f"{src}/STM32H757XI_CM4_main.c", "-o", f"{h7}/cm4_app_check/STM32H757XI_CM4_main_server.o"
+        ) == 0:
+            r.ok("the main of the CM4 compiles with the mailbox server on (no FDCAN1 task, no SPI service)")
+        else:
+            self.finish_failure("the main of the CM4 does not compile with the mailbox server on")
         name = f"HYDRA_KB_CM4_APP_{self.version_tag(header, 'FIRMWARE_VERSION')}"
         elf = f"{h7}/cm4_app_obj/{name}.elf"
         objects = [

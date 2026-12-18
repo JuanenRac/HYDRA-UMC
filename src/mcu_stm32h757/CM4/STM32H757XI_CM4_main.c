@@ -60,8 +60,18 @@
 #include "stm32h7xx_hal.h"
 #include "KinematicBrainCan.h"
 #include "SpiApp.h"          /* the SPI service for the CM5 (off by default: HYDRA_SPI_APP) */
+#include "IpcServer.h"       /* the server of the mailbox for the gateway of the CM7 (off by default: HYDRA_CM4_MAILBOX_SERVER) */
 
+#if HYDRA_CM4_MAILBOX_SERVER && HYDRA_SPI_APP
+#error "with the CM7 as the gateway (HYDRA_CM4_MAILBOX_SERVER 1) the CM4 does not own SPI1: build it without HYDRA_SPI_APP"
+#endif
+
+#if HYDRA_CM4_MAILBOX_SERVER
+#include "ipc_hal.h" /* the operations on the mailbox; it refreshes this watchdog (the handle below) while the server waits for the other core */
+IWDG_HandleTypeDef hiwdg;
+#else
 static IWDG_HandleTypeDef hiwdg;
+#endif
 
 /* Real PLL1 clock tree: HSI64 -> /M -> VCO -> /P -> SYSCLK, targeting the
  * real 480 MHz SYSCLK / 240 MHz CM4 core clock this project's own BOM
@@ -176,6 +186,20 @@ static void vBlinkTask(void *pvParameters)
   }
 }
 
+#if HYDRA_CM4_MAILBOX_SERVER
+/* The CM7 owns FDCAN1, SPI3 and I2C4 (the platform profile), so this core starts none of them: its task serves the mailbox (IpcServer.h, Common/ipc_server.h). It counts as the STACK A
+ * task for the blink task above, so a task that stands still ends in a reset of the watchdog as before. */
+static void vIpcServerTask(void *pvParameters)
+{
+  (void)pvParameters;
+  IpcServerCm4_Start();
+  for (;;) {
+    IpcServerCm4_Step();
+    stacka_task_alive++;
+    vTaskDelay(pdMS_TO_TICKS(1));
+  }
+}
+#else
 /* Real FDCAN1 "STACK A" task - queries AXIS_STATUS for every one of the 8
  * real slots in round-robin, so the real relay tunnel/telemetry path is
  * genuinely exercised on a live bus rather than only reachable through a
@@ -209,6 +233,7 @@ static void vStackATask(void *pvParameters)
     vTaskDelay(pdMS_TO_TICKS(1));
   }
 }
+#endif /* HYDRA_CM4_MAILBOX_SERVER */
 
 int main(void)
 {
@@ -251,7 +276,11 @@ int main(void)
   GPIO_Init();
 
   xTaskCreate(vBlinkTask, "blink", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, NULL);
+#if HYDRA_CM4_MAILBOX_SERVER
+  xTaskCreate(vIpcServerTask, "ipcsrv", configMINIMAL_STACK_SIZE * 2, NULL, tskIDLE_PRIORITY + 1, NULL);
+#else
   xTaskCreate(vStackATask, "stacka", configMINIMAL_STACK_SIZE * 2, NULL, tskIDLE_PRIORITY + 1, NULL);
+#endif
 
   vTaskStartScheduler();
 
