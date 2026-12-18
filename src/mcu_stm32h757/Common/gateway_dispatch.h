@@ -26,6 +26,9 @@
 #define GW_TARGET_SELF 0u
 #define GW_TARGET_OTHER 1u
 #define GW_TARGET_STACKA 2u
+/* The field tier: the bus of the tool head on FDCAN2 (Common/gateway_field.h). It is routed only when the gateway is given the `field` callback; with none, tier 3 stays what it
+ * always was, a tier that is not run and not answered. The stop frames never go through it (the callback refuses them). */
+#define GW_TARGET_FIELD 3u
 
 /* the frame types the gateway itself puts in an answer: the same numbers as OFS_STATUS and STATUS_ERROR of the bootloaders (tests/test_gateway_dispatch.py checks it) */
 #define GW_FRAME_STATUS 0x05u
@@ -38,6 +41,7 @@ typedef struct {
     uint8_t type;
     uint8_t dlc;
     uint8_t payload[8];
+    uint8_t slot; /* the field tier only: the high bits of the identifier that answered (the other tiers leave it 0 and the gateway uses the slot of the request) */
 } GatewayReply;
 
 typedef struct {
@@ -45,10 +49,12 @@ typedef struct {
     int (*self)(void *ctx, uint8_t type, const uint8_t *payload, uint8_t dlc, GatewayReply *reply);
     /* sends the frame to the stack in `slot` and waits for its answer: returns 1 when one came, 0 when none came */
     int (*stack_a)(void *ctx, uint8_t slot, uint8_t type, const uint8_t *payload, uint8_t dlc, GatewayReply *reply);
+    /* optional (NULL: tier 3 is not routed): sends the frame on the field bus (identifier = slot << 8 | type) and waits for its answer: returns 1 when one came, 0 when none came */
+    int (*field)(void *ctx, uint8_t slot, uint8_t type, const uint8_t *payload, uint8_t dlc, GatewayReply *reply);
 } GatewayOps;
 
 typedef struct {
-    uint32_t to_self, to_other, to_stack_a, unknown_tier, self_silent, other_errors, stack_a_errors;
+    uint32_t to_self, to_other, to_stack_a, unknown_tier, self_silent, other_errors, stack_a_errors, to_field, field_errors;
 } GatewayCounters;
 
 typedef struct {
@@ -130,6 +136,16 @@ static inline int Gateway_Dispatch(Gateway_t *g, const uint8_t *request, uint8_t
             return 1;
         }
         Gateway_Pack(answer12, GW_TARGET_STACKA, slot, reply.type, reply.payload, reply.dlc);
+        return 1;
+    }
+    if (tier == GW_TARGET_FIELD && g->ops.field != NULL) {
+        g->counters.to_field++;
+        if (!g->ops.field(g->ctx, slot, type, payload, dlc, &reply)) {
+            g->counters.field_errors++;
+            Gateway_PackError(answer12, GW_TARGET_FIELD, slot);
+            return 1;
+        }
+        Gateway_Pack(answer12, GW_TARGET_FIELD, reply.slot, reply.type, reply.payload, reply.dlc);
         return 1;
     }
     g->counters.unknown_tier++;

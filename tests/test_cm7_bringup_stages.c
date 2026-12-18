@@ -140,7 +140,7 @@ static void reset(void)
 #define EVERY_BIT ((1u << CM7B_STAGE_COUNT) - 1u)
 #define PERIPHERAL_BITS (BIT(CM7B_STAGE_ADC) | BIT(CM7B_STAGE_DAC) | BIT(CM7B_STAGE_I2C_BUSES) | BIT(CM7B_STAGE_SPI6) | BIT(CM7B_STAGE_USB_HOST) | BIT(CM7B_STAGE_DSI) | BIT(CM7B_STAGE_HASH) | BIT(CM7B_STAGE_PIN_BENCH))
 #define BUILT_BITS (BIT(CM7B_STAGE_CLOCK) | BIT(CM7B_STAGE_SDRAM) | PERIPHERAL_BITS)
-#define BUS_BITS (BIT(CM7B_STAGE_STACK_BUS) | BIT(CM7B_STAGE_FRAM))
+#define BUS_BITS (BIT(CM7B_STAGE_STACK_BUS) | BIT(CM7B_STAGE_FRAM) | BIT(CM7B_STAGE_FIELD_BUS))
 
 int main(void)
 {
@@ -155,7 +155,7 @@ int main(void)
     reset();
     CHECK(Cm7Bringup_Start(&rep) == 0, "the start-up with every unit working succeeds");
     CHECK(strcmp(order, "RSAAADzzIIITUYHB") == 0, "the units were started once and in order: clock, memory, ADC1 to ADC3, DAC and its two zeros, I2C1 to I2C3, SPI6, USB, DSI, HASH, counter");
-    CHECK(rep.ok == BUILT_BITS && rep.failed == 0u && rep.skipped == BUS_BITS && !rep.fatal && rep.first_failed == CM7B_NO_STAGE && rep.first_error == 0, "every built stage worked, the two buses that are not built were skipped");
+    CHECK(rep.ok == BUILT_BITS && rep.failed == 0u && rep.skipped == BUS_BITS && !rep.fatal && rep.first_failed == CM7B_NO_STAGE && rep.first_error == 0, "every built stage worked, the buses that are not built were skipped");
     CHECK(adc_count == 3u && adc_numbers[0] == 1u && adc_numbers[1] == 2u && adc_numbers[2] == 3u, "ADC1, ADC2 and ADC3 were opened, in that order");
     CHECK(adc_seen.vref_mv == 3300u && adc_seen.bits == 16u && adc_seen.samples == 8u && adc_seen.timeout_ms == 10u && adc_seen.sample_code == 1u, "the ADCs got the values of config/adc.cfg");
     CHECK(dac_seen.vref_mv == 3300u && dac_seen.gain_num == 186u && dac_seen.gain_den == 61u && dac_seen.ceiling_mv[0] == 9900u && dac_seen.ceiling_mv[1] == 9900u, "the DAC got the values of config/dac.cfg");

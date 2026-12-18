@@ -105,6 +105,25 @@ static int on_stack(void *ctx, uint8_t slot, uint8_t type, const uint8_t *payloa
     return 1;
 }
 
+static unsigned field_calls;
+static uint8_t field_slot_seen, field_type_seen, field_dlc_seen;
+static int field_reply_on;
+static int on_field(void *ctx, uint8_t slot, uint8_t type, const uint8_t *payload, uint8_t dlc, GatewayReply *reply)
+{
+    (void)ctx;
+    (void)payload;
+    field_calls++;
+    field_slot_seen = slot;
+    field_type_seen = type;
+    field_dlc_seen = dlc;
+    if (!field_reply_on) return 0;
+    reply->slot = 2;
+    reply->type = 0x44;
+    reply->dlc = 3;
+    reply->payload[0] = 0xCD;
+    return 1;
+}
+
 static void world_init(World *w)
 {
     memset(w, 0, sizeof *w);
@@ -137,7 +156,7 @@ int main(void)
     Core gw = {&w, GATEWAY};
     Doubles d;
     Gateway_t g;
-    GatewayOps ops = {on_self, on_stack};
+    GatewayOps ops = {on_self, on_stack, NULL};
     uint8_t wire[GW_FRAME_BYTES], answer[GW_FRAME_BYTES];
     const uint8_t payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     backend_core.world = &w;
@@ -147,8 +166,8 @@ int main(void)
     world_init(&w);
     memset(&d, 0, sizeof d);
     CHECK(Gateway_Init(&g, &ops, &d, &OPS, &gw, &mailbox) == 1, "init");
-    CHECK(Gateway_Init(&g, &(GatewayOps){0, on_stack}, &d, &OPS, &gw, &mailbox) == 0, "init refuses a missing self handler");
-    CHECK(Gateway_Init(&g, &(GatewayOps){on_self, 0}, &d, &OPS, &gw, &mailbox) == 0, "init refuses a missing stack handler");
+    CHECK(Gateway_Init(&g, &(GatewayOps){0, on_stack, NULL}, &d, &OPS, &gw, &mailbox) == 0, "init refuses a missing self handler");
+    CHECK(Gateway_Init(&g, &(GatewayOps){on_self, 0, NULL}, &d, &OPS, &gw, &mailbox) == 0, "init refuses a missing stack handler");
     CHECK(Gateway_Init(&g, &ops, &d, 0, &gw, &mailbox) == 0, "init refuses a missing mailbox table");
     CHECK(Gateway_Init(&g, &ops, &d, &OPS, &gw, 0) == 0, "init refuses a missing mailbox");
     CHECK(Gateway_Init(&g, &ops, &d, &OPS, &gw, &mailbox) == 1, "init again");
@@ -215,6 +234,23 @@ int main(void)
     CHECK(Gateway_Dispatch(&g, wire, answer) == 0 && g.counters.unknown_tier == 1, "unknown tier: no answer, counted");
     request(wire, 0xFF, 0, 0x01, 0, 0);
     CHECK(Gateway_Dispatch(&g, wire, answer) == 0 && g.counters.unknown_tier == 2 && d.self_calls == self_before && d.stack_calls == stack_before, "tier 0xFF: nothing ran");
+
+    /* the field tier: with no callback it is the unknown tier it always was (checked above); with one, the slot and the frame reach it and its reply goes back with the tier and the slot of the reply */
+    GatewayOps field_ops = {on_self, on_stack, on_field};
+    Gateway_t gf;
+    CHECK(Gateway_Init(&gf, &field_ops, &d, &OPS, &gw, &mailbox) == 1, "a gateway with a field callback");
+    CHECK(GW_TARGET_FIELD == 3u, "the field tier is number 3 on the wire");
+    field_reply_on = 1;
+    request(wire, GW_TARGET_FIELD, 1, 0x23, 2, payload);
+    CHECK(Gateway_Dispatch(&gf, wire, answer) == 1 && field_calls == 1 && field_slot_seen == 1 && field_type_seen == 0x23 && field_dlc_seen == 2, "field: the callback got the slot, the type and the length");
+    CHECK(answer[0] == GW_TARGET_FIELD && answer[1] == 2 && answer[2] == 0x44 && answer[3] == 3 && answer[4] == 0xCD, "field: the answer carries the slot and the type of the frame that answered");
+    CHECK(gf.counters.to_field == 1 && gf.counters.field_errors == 0 && gf.counters.unknown_tier == 0, "field: counted");
+    field_reply_on = 0;
+    request(wire, GW_TARGET_FIELD, 5, 0x10, 0, 0);
+    CHECK(Gateway_Dispatch(&gf, wire, answer) == 1 && answer[0] == GW_TARGET_FIELD && answer[1] == 5 && answer[2] == GW_FRAME_STATUS && answer[4] == GW_STATUS_ERROR, "field: no answer is STATUS_ERROR with the slot of the request");
+    CHECK(gf.counters.to_field == 2 && gf.counters.field_errors == 1, "field: the error is counted");
+    request(wire, 4, 0, 0x01, 0, 0);
+    CHECK(Gateway_Dispatch(&gf, wire, answer) == 0 && gf.counters.unknown_tier == 1 && field_calls == 2, "a tier above the field one is still unknown");
 
     /* the answer is exactly what HostLink_Stage takes: pack, clamp and zero the rest */
     Gateway_Pack(answer, 1, 2, 3, payload, 20);

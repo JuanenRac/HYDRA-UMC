@@ -354,6 +354,17 @@ def host_cases(root: str) -> list[Case]:
             sources=("src/mcu_stm32h757/CM7/GatewayFdcan1.c",),
         )
     )
+    cases.append(_t("gateway_field host logic tests passed", "host_tests_gateway_field", "test_gateway_field", [H757_COMMON, CM4_BOOT, "tests"]))
+    cases.append(
+        _t(
+            "gateway_fdcan2 host logic tests passed",
+            "host_tests_gateway_fdcan2",
+            "test_gateway_fdcan2",
+            ["tests/stubs/h7fdcan", "src/mcu_stm32h757/CM7", H757_COMMON],
+            ["-DHYDRA_GATEWAY_FDCAN2=1"],
+            sources=("src/mcu_stm32h757/CM7/GatewayFdcan2.c",),
+        )
+    )
     cases.append(_t("fdcan_plan host logic tests passed", "host_tests_fdcan_plan", "test_fdcan_plan", [H757_COMMON], ["-DHYDRA_PLATFORM_H757"]))
     cases.append(_t("gateway_self host logic tests passed", "host_tests_gateway_self", "test_gateway_self", [H757_COMMON]))
     cases.append(
@@ -489,6 +500,20 @@ def host_cases(root: str) -> list[Case]:
     )
     cases.append(
         _t(
+            "cm7_bringup_field host logic tests passed",
+            "host_tests_cm7_bringup_field",
+            "test_cm7_bringup_field",
+            ["tests/stubs/h7bringupbus", "src/mcu_stm32h757/CM7", "src/mcu_stm32h757/CM4", H757_COMMON],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_FDCAN1_START=1", "-DHYDRA_FDCAN2_START=1"],
+            sources=(
+                "src/mcu_stm32h757/CM7/Cm7Bringup.c",
+                "src/mcu_stm32h757/CM7/RccCm7.c",
+                "src/mcu_stm32h757/CM7/Fdcan1Start.c",
+            ),
+        )
+    )
+    cases.append(
+        _t(
             "cm7_bringup_stages host logic tests passed",
             "host_tests_cm7_bringup_stages",
             "test_cm7_bringup_stages",
@@ -516,11 +541,12 @@ def host_cases(root: str) -> list[Case]:
             "host_tests_gateway_cm7",
             "test_gateway_cm7",
             ["tests/stubs/h7gateway", "src/mcu_stm32h757/CM7", CM4_BOOT, H757_COMMON],
-            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_GATEWAY_CM7=1", "-DHYDRA_HOST_LINK_MASTER=1", "-DHYDRA_GATEWAY_FDCAN1=1"],
+            ["-DHYDRA_PLATFORM_H757", "-DHYDRA_GATEWAY_CM7=1", "-DHYDRA_HOST_LINK_MASTER=1", "-DHYDRA_GATEWAY_FDCAN1=1", "-DHYDRA_GATEWAY_FDCAN2=1"],
             sources=(
                 "src/mcu_stm32h757/CM7/GatewayCm7.c",
                 "src/mcu_stm32h757/CM7/HostLinkSpi3.c",
                 "src/mcu_stm32h757/CM7/GatewayFdcan1.c",
+                "src/mcu_stm32h757/CM7/GatewayFdcan2.c",
             ),
         )
     )
@@ -1639,6 +1665,16 @@ class Stage2:
         else:
             r.fail("CM7 binding of the stack tier of the gateway (FDCAN1) does NOT compile for the H757 platform - see errors above")
             failed = True
+        gf_obj = f"{h7}/cm7_gateway_fdcan2_h757_check_obj"
+        self.makedirs(gf_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_GATEWAY_FDCAN2=1", f"-I{root}/src/mcu_stm32h757/CM7", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/GatewayFdcan2.c", "-o", f"{gf_obj}/GatewayFdcan2.o",
+        ) == 0:
+            r.ok("CM7 binding of the field tier of the gateway (FDCAN2) compiles for the H757 platform")
+        else:
+            r.fail("CM7 binding of the field tier of the gateway (FDCAN2) does NOT compile for the H757 platform - see errors above")
+            failed = True
         fs_obj = f"{h7}/cm7_fdcan1_start_h757_check_obj"
         self.makedirs(fs_obj)
         if self.gcc(
@@ -1762,6 +1798,28 @@ class Stage2:
             r.ok("CM7 gateway task (host link, mailbox and stack tier) compiles for the H757 platform")
         else:
             r.fail("CM7 gateway task (host link, mailbox and stack tier) does NOT compile for the H757 platform - see errors above")
+            failed = True
+        gwf_obj = f"{h7}/cm7_gateway_cm7_field_h757_check_obj"
+        self.makedirs(gwf_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_GATEWAY_CM7=1", "-DHYDRA_HOST_LINK_MASTER=1", "-DHYDRA_GATEWAY_FDCAN1=1", "-DHYDRA_GATEWAY_FDCAN2=1",
+            f"-I{root}/src/mcu_stm32h757/CM7", f"-I{root}/src/mcu_stm32h757/CM4/boot", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/GatewayCm7.c", "-o", f"{gwf_obj}/GatewayCm7.o",
+        ) == 0:
+            r.ok("CM7 gateway task with the field tier (FDCAN2) compiles for the H757 platform")
+        else:
+            r.fail("CM7 gateway task with the field tier (FDCAN2) does NOT compile for the H757 platform - see errors above")
+            failed = True
+        fb_obj = f"{h7}/cm7_field_bus_stage_h757_check_obj"
+        self.makedirs(fb_obj)
+        if self.gcc(
+            self.cflags_cm7, "-DHYDRA_PLATFORM_H757", "-DHYDRA_CM7_BRINGUP=1", "-DHYDRA_RCC_CM7=1", "-DHYDRA_FDCAN1_START=1", "-DHYDRA_FDCAN2_START=1",
+            f"-I{root}/src/mcu_stm32h757/CM7", *self.common_inc,
+            "-x", "c", "-c", f"{root}/src/mcu_stm32h757/CM7/Cm7Bringup.c", "-o", f"{fb_obj}/Cm7Bringup.o",
+        ) == 0:
+            r.ok("CM7 list of start-up stages with the field-bus stage compiles for the H757 platform")
+        else:
+            r.fail("CM7 list of start-up stages with the field-bus stage does NOT compile for the H757 platform - see errors above")
             failed = True
         usbh_obj = f"{h7}/cm7_usb_host_fs_h757_check_obj"
         self.makedirs(usbh_obj)

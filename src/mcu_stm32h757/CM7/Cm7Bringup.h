@@ -29,6 +29,9 @@
 #ifndef HYDRA_FRAM_I2C4_CM7
 #define HYDRA_FRAM_I2C4_CM7 0
 #endif
+#ifndef HYDRA_FDCAN2_START
+#define HYDRA_FDCAN2_START 0
+#endif
 /* The units of the new stages: the header of each one gives its switch the value 0 when nobody defined it. */
 #include "AdcReader.h"
 #include "DacOut.h"
@@ -54,7 +57,11 @@
 #define CM7B_STAGE_DSI 9u       /* the DSI host of the panel: HYDRA_DSI_HOST */
 #define CM7B_STAGE_HASH 10u     /* the hash peripheral of the PIN check: HYDRA_PIN_HASH_CM7 */
 #define CM7B_STAGE_PIN_BENCH 11u /* the cycle counter of the PIN cost bench: HYDRA_PIN_BENCH_CM7 */
-#define CM7B_STAGE_COUNT 12u
+/* The bus of the tool head: FDCAN2 on PB12 and PB13 behind the isolated transceiver, started with the plan placed after the one of FDCAN1 in the shared message RAM
+ * (Common/fdcan_plan.h, FdcanPlan_MakeField; the filter is the one of config/fdcan2.cfg). Built only with HYDRA_FDCAN2_START (which needs HYDRA_FDCAN1_START: the same start-up code
+ * runs both controllers), optional, after the clock stage. It is last in the list so that the numbers of the stages above do not move. */
+#define CM7B_STAGE_FIELD_BUS 12u /* FDCAN2: HYDRA_FDCAN2_START */
+#define CM7B_STAGE_COUNT 13u
 
 /* What a stage that failed returns (the report keeps the first one): the family in the high byte, the detail below it. */
 #define CM7B_ERR_STACK_PLAN 0x100  /* | the FDCP_E_* of the plan of the bit timing */
@@ -70,6 +77,8 @@
 #define CM7B_ERR_DSI_PLAN 0xC00    /* | the DSIP_E_* of the plan of the link */
 #define CM7B_ERR_DSI_OPEN 0xD00    /* | the DSIH_E_* of DsiHost_Open */
 #define CM7B_ERR_HASH 0xE00        /* HashCm7_Init refused its settings */
+#define CM7B_ERR_FIELD_PLAN 0xF00  /* | the FDCP_E_* of the plan of the field bus (its timing, its filter or its place in the message RAM) */
+#define CM7B_ERR_FIELD_START 0x1000 /* | the FDS_FAULT_* bits of Fdcan1Start_Run for FDCAN2 */
 
 /* Runs the stages and fills the report. Returns 0 (nothing fatal), 1 (a required stage failed: the caller keeps the machine in its safe state) or -1 (a bad report pointer). */
 int Cm7Bringup_Start(Cm7BringupReport *report);
@@ -78,6 +87,11 @@ int Cm7Bringup_Start(Cm7BringupReport *report);
 #include "Fdcan1Start.h"
 /* The handle of FDCAN1 as the stack-bus stage left it (started when that stage worked): what the gateway and the error counters (Fdcan1Start_ErrorCounters) are bound to. */
 FDCAN_HandleTypeDef *Cm7Bringup_StackBus(void);
+#endif
+
+#if HYDRA_FDCAN2_START
+/* The handle of FDCAN2 as the field-bus stage left it (started when that stage worked): what the field tier of the gateway (GatewayFdcan2) is bound to. */
+FDCAN_HandleTypeDef *Cm7Bringup_FieldBus(void);
 #endif
 
 #if HYDRA_FRAM_I2C4_CM7

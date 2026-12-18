@@ -172,7 +172,7 @@ int main(void)
     static IpcMailbox_t mailbox;
     static const IpcOps IPC = {0};
     Gateway_t gw;
-    const GatewayOps ops = {self_handler, GatewayStackA_Exchange};
+    const GatewayOps ops = {self_handler, GatewayStackA_Exchange, NULL};
     CHECK(Gateway_Init(&gw, &ops, &stack, &IPC, NULL, &mailbox), "the gateway starts with the callback");
     uint8_t request[12] = {GW_TARGET_STACKA, 2u, 0x01u, 1u, 0x77u};
     uint8_t answer[GW_FRAME_BYTES];

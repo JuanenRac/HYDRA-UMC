@@ -132,6 +132,7 @@ int main(void)
 
 #if HYDRA_GATEWAY_CM7
   FDCAN_HandleTypeDef *stack_bus = NULL; /* FDCAN1 as the stack-bus stage left it, when that stage worked */
+  FDCAN_HandleTypeDef *field_bus = NULL; /* FDCAN2 as the field-bus stage left it, when that stage worked */
 #endif
 #if HYDRA_CM7_BRINGUP
   /* The start-up of the H757 board (clock first, then the external memory; Cm7Bringup.h). A required stage that failed leaves the machine in its safe state: nothing
@@ -144,6 +145,9 @@ int main(void)
     }
 #if HYDRA_GATEWAY_CM7 && HYDRA_FDCAN1_START
     if ((bringup.ok >> CM7B_STAGE_STACK_BUS) & 1u) stack_bus = Cm7Bringup_StackBus();
+#endif
+#if HYDRA_GATEWAY_CM7 && HYDRA_FDCAN2_START
+    if ((bringup.ok >> CM7B_STAGE_FIELD_BUS) & 1u) field_bus = Cm7Bringup_FieldBus();
 #endif
   }
 #endif
@@ -165,6 +169,7 @@ int main(void)
     GatewayCm7Config gateway;
     GatewayCm7_Defaults(&gateway, stack_bus, &IPC_HAL_OPS, NULL, IPC_MAILBOX);
     gateway.kick = GatewayKick;
+    gateway.field_bus = field_bus; /* NULL unless the field-bus stage worked and the field tier is built (HYDRA_GATEWAY_FDCAN2): tier 3 is then not routed */
 #if HYDRA_CM7_BRINGUP && HYDRA_FDCAN1_START
     if (stack_bus != NULL) {
       gateway.error_counters = Fdcan1Start_ErrorCounters;

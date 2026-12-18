@@ -64,7 +64,7 @@ int main(void)
     IpcMailbox_t mailbox;
     memset(&ipc_ops, 0, sizeof ipc_ops);
     memset(&mailbox, 0, sizeof mailbox);
-    const GatewayOps ops = {GatewaySelf_Handle, no_stack};
+    const GatewayOps ops = {GatewaySelf_Handle, no_stack, NULL};
     Gateway_t gateway;
     CHECK(Gateway_Init(&gateway, &ops, &self, &ipc_ops, NULL, &mailbox) == 1, "the gateway takes the callback");
     uint8_t request[12] = {GW_TARGET_SELF, 0u, 0x0Bu, 0u};

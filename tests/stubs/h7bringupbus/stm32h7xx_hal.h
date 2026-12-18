@@ -54,10 +54,12 @@ extern GPIO_TypeDef stub_gpiob;
 extern GPIO_TypeDef stub_gpiod;
 extern I2C_TypeDef stub_i2c4;
 extern FDCAN_GlobalTypeDef stub_fdcan1;
+extern FDCAN_GlobalTypeDef stub_fdcan2;
 #define GPIOB (&stub_gpiob)
 #define GPIOD (&stub_gpiod)
 #define I2C4 (&stub_i2c4)
 #define FDCAN1 (&stub_fdcan1)
+#define FDCAN2 (&stub_fdcan2)
 
 #define GPIO_PIN_8 (1u << 8)
 #define GPIO_PIN_9 (1u << 9)
@@ -69,6 +71,7 @@ extern FDCAN_GlobalTypeDef stub_fdcan1;
 #define GPIO_SPEED_FREQ_LOW 0u
 #define GPIO_AF4_I2C4 4u
 #define GPIO_AF9_FDCAN1 9u
+#define GPIO_AF9_FDCAN2 9u
 
 #define I2C_ADDRESSINGMODE_7BIT 1u
 #define I2C_DUALADDRESS_DISABLE 0u

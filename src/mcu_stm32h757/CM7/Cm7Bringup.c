@@ -68,6 +68,49 @@ static int Cm7Bringup_StackBusRun(void *ctx)
 }
 #endif
 
+#if HYDRA_FDCAN2_START
+#if !HYDRA_FDCAN1_START
+#error "the field bus starts with the code of FDCAN1: build it with HYDRA_FDCAN1_START=1"
+#endif
+
+/* The one filter of the field bus, as in config/fdcan2.cfg (tests/test_gateway_field.py keeps them equal): a mask of 0 takes every standard id until the ids of the tool head are fixed. */
+#define CM7B_FIELD_FILTER_ID 0x000UL
+#define CM7B_FIELD_FILTER_MASK 0x000UL
+
+static FDCAN_HandleTypeDef g_field_bus;
+
+FDCAN_HandleTypeDef *Cm7Bringup_FieldBus(void)
+{
+    return &g_field_bus;
+}
+
+/* FDCAN2 on PB12 (RX) and PB13 (TX), alternate function 9. Its plan is the one of FDCAN1 (the same bit timing from the same starting values) placed after it in the message RAM; a
+ * plan that does not fit leaves the pins and the clock alone. The transceiver is isolated and has no standby line in the profile, so none is driven. */
+static int Cm7Bringup_FieldBusRun(void *ctx)
+{
+    (void)ctx;
+    FdcpConfig config;
+    FdcpPlan first;
+    FdcpPlan plan;
+    FdcanPlan_Defaults(&config);
+    int made = FdcanPlan_Make(&config, &first);
+    if (made == FDCP_OK) made = FdcanPlan_MakeField(&config, CM7B_FIELD_FILTER_ID, CM7B_FIELD_FILTER_MASK, &first, &plan);
+    if (made != FDCP_OK) return CM7B_ERR_FIELD_PLAN | made;
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+    __HAL_RCC_FDCAN_CLK_ENABLE();
+    GPIO_InitTypeDef pins = {0};
+    pins.Pin = GPIO_PIN_12 | GPIO_PIN_13;
+    pins.Mode = GPIO_MODE_AF_PP;
+    pins.Pull = GPIO_NOPULL;
+    pins.Speed = GPIO_SPEED_FREQ_LOW;
+    pins.Alternate = GPIO_AF9_FDCAN2;
+    HAL_GPIO_Init(GPIOB, &pins);
+    g_field_bus.Instance = FDCAN2;
+    const uint32_t faults = Fdcan1Start_Run(&g_field_bus, &plan);
+    return faults == FDS_OK ? 0 : (int)(CM7B_ERR_FIELD_START | faults);
+}
+#endif
+
 #if HYDRA_FRAM_I2C4_CM7
 #include "i2c_plan.h"
 
@@ -263,6 +306,10 @@ int Cm7Bringup_Start(Cm7BringupReport *report)
     stages[CM7B_STAGE_PIN_BENCH].required = 0u;
     stages[CM7B_STAGE_PIN_BENCH].needs = 0u;
     stages[CM7B_STAGE_PIN_BENCH].run = NULL;
+    stages[CM7B_STAGE_FIELD_BUS].ctx = NULL;
+    stages[CM7B_STAGE_FIELD_BUS].required = 0u;
+    stages[CM7B_STAGE_FIELD_BUS].needs = 0u;
+    stages[CM7B_STAGE_FIELD_BUS].run = NULL;
 #if HYDRA_RCC_CM7
     stages[CM7B_STAGE_CLOCK].run = Cm7Bringup_Clock;
     stages[CM7B_STAGE_SDRAM].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK); /* the memory is started on the clock the first stage set up */
@@ -277,9 +324,13 @@ int Cm7Bringup_Start(Cm7BringupReport *report)
     stages[CM7B_STAGE_DSI].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
     stages[CM7B_STAGE_HASH].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
     stages[CM7B_STAGE_PIN_BENCH].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK);
+    stages[CM7B_STAGE_FIELD_BUS].needs = (uint16_t)(1u << CM7B_STAGE_CLOCK); /* the kernel clock of FDCAN2 is the one of FDCAN1 */
 #endif
 #if HYDRA_FDCAN1_START
     stages[CM7B_STAGE_STACK_BUS].run = Cm7Bringup_StackBusRun;
+#endif
+#if HYDRA_FDCAN2_START
+    stages[CM7B_STAGE_FIELD_BUS].run = Cm7Bringup_FieldBusRun;
 #endif
 #if HYDRA_FRAM_I2C4_CM7
     stages[CM7B_STAGE_FRAM].run = Cm7Bringup_FramRun;

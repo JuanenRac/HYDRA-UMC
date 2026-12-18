@@ -23,6 +23,20 @@ static GatewaySelf_t g_self;
 static GatewayStackA_t *g_stack;
 static int g_running;
 
+#if HYDRA_GATEWAY_FDCAN2
+#include "GatewayFdcan2.h"
+#include "gateway_field.h"
+
+static GatewayField_t *g_field;
+
+static int GatewayCm7_OnField(void *ctx, uint8_t slot, uint8_t type, const uint8_t *payload, uint8_t dlc, GatewayReply *reply)
+{
+    (void)ctx;
+    if (g_field == NULL) return 0; /* no bus behind the tier: the gateway answers STATUS_ERROR */
+    return GatewayField_Exchange(g_field, slot, type, payload, dlc, reply);
+}
+#endif
+
 static int GatewayCm7_NoCounters(void *ctx, uint8_t *tec, uint8_t *rec)
 {
     (void)ctx;
@@ -55,6 +69,8 @@ void GatewayCm7_Defaults(GatewayCm7Config *cfg, FDCAN_HandleTypeDef *stack_bus, 
     memset(cfg, 0, sizeof *cfg);
     cfg->stack_bus = stack_bus;
     cfg->stack_timeout_ms = GWCM7_STACK_TIMEOUT_MS;
+    cfg->field_bus = NULL; /* the field tier is routed only when a bus is given */
+    cfg->field_timeout_ms = GWCM7_FIELD_TIMEOUT_MS;
     cfg->host.idle_interval_ms = GWCM7_HOST_IDLE_INTERVAL_MS;
     cfg->host.min_gap_ms = GWCM7_HOST_MIN_GAP_MS;
     cfg->host.max_retries = GWCM7_HOST_MAX_RETRIES;
@@ -77,7 +93,16 @@ GatewayCm7Status GatewayCm7_Init(const GatewayCm7Config *cfg)
         if (g_stack == NULL) return GWCM7_E_STACK;
     }
 
-    const GatewayOps ops = {GatewayCm7_OnSelf, GatewayCm7_OnStack};
+#if HYDRA_GATEWAY_FDCAN2
+    g_field = NULL;
+    if (cfg->field_bus != NULL) {
+        g_field = GatewayFdcan2_Bind(cfg->field_bus, cfg->field_timeout_ms, cfg->kick);
+        if (g_field == NULL) return GWCM7_E_FIELD;
+    }
+    const GatewayOps ops = {GatewayCm7_OnSelf, GatewayCm7_OnStack, cfg->field_bus != NULL ? GatewayCm7_OnField : NULL};
+#else
+    const GatewayOps ops = {GatewayCm7_OnSelf, GatewayCm7_OnStack, NULL};
+#endif
     if (!GatewaySelf_Init(&g_self, cfg->error_counters != NULL ? cfg->error_counters : GatewayCm7_NoCounters, cfg->error_ctx)) return GWCM7_E_ARGS;
     if (!Gateway_Init(&g_gateway, &ops, NULL, cfg->ipc, cfg->ipc_ctx, cfg->mailbox)) return GWCM7_E_ARGS;
 
@@ -101,6 +126,15 @@ int GatewayCm7_Running(void)
 int GatewayCm7_StackBound(void)
 {
     return g_stack != NULL;
+}
+
+int GatewayCm7_FieldBound(void)
+{
+#if HYDRA_GATEWAY_FDCAN2
+    return g_field != NULL;
+#else
+    return 0;
+#endif
 }
 
 const Gateway_t *GatewayCm7_Gateway(void)
