@@ -1,0 +1,25 @@
+# =============================================================================
+# HYDRA-UMC - systemd unit of the Jetson side of the display link
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see repo root LICENSE
+# =============================================================================
+# Off as it ships: the installer does not enable it, and with [service] enabled = 0 in jetson_link.cfg the program starts nothing and exits.
+# It also needs an SPI slave endpoint that is not chosen yet (the kernel interface and the READY line of the board are open), so switching it on today stops it at the first read.
+[Unit]
+Description=HYDRA-UMC Jetson side of the display link (off as shipped)
+After=hydra-umc-safety-zones.service
+
+[Service]
+Type=simple
+User=hydra-umc-spi
+Group=hydra-umc-spi
+WorkingDirectory=/opt/hydra-umc/tools
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/hydra-umc/tools/ui_jetson_service.py /etc/hydra-umc/jetson_link.cfg
+Restart=no
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=128M
