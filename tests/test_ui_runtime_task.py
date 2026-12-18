@@ -55,6 +55,12 @@ class UiRuntimeTaskGuards(unittest.TestCase):
         budget = load("config/ui.cfg")["budget"]
         self.assertGreaterEqual(int(task["picture_bytes"]), int(budget["camera_thumb_jpeg_bytes"]))
 
+    def test_the_values_of_the_pin_order_are_the_ones_of_its_file(self) -> None:
+        header = read(CM7 / "UiRuntimeTask.h")
+        order = load("config/pin_order.cfg")["pin_order"]
+        self.assertEqual(define(header, "URT_PIN_ORDER_PERIOD_MS"), int(order["poll_period_ms"]))
+        self.assertEqual(define(header, "URT_PIN_ORDER_ATTEMPTS"), int(order["result_attempts"]))
+
     def test_the_priority_is_below_the_gateway_and_the_one_of_the_scheduling_model(self) -> None:
         priority = int(load("config/ui_runtime_task.cfg")["task"]["priority"])
         main = read(CM7 / "STM32H757XI_CM7_main.c")

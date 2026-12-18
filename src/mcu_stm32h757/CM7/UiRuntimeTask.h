@@ -78,7 +78,14 @@ typedef struct {
     void (*kick)(void);                                      /* the watchdog refresh at the end of a pass (may be NULL) */
     int (*stop_sink)(void *ctx, uint8_t reason, uint32_t now_ms); /* where UiRuntimeTask_PumpStop hands a stop request: 1 when it was taken, 0 when it was not (it is offered again on the next pass); NULL: nowhere, the request is kept */
     void *stop_ctx;
+    const uint8_t *pin_order_key;                            /* the 32 bytes the board was given to check the order that resets the PIN; NULL (as it ships): no order is asked for */
+    uint32_t pin_order_period_ms;                            /* how often it asks, and how many times it sends the result (config/pin_order.cfg) */
+    uint32_t pin_order_attempts;
 } UiRuntimeTaskConfig;
+
+/* the starting values of config/pin_order.cfg (tests/test_ui_runtime_task.py keeps them equal to the file) */
+#define URT_PIN_ORDER_PERIOD_MS 1000u
+#define URT_PIN_ORDER_ATTEMPTS 3u
 
 /* Fills the configuration with the starting values: the default configuration of the view-model and no optional piece. */
 void UiRuntimeTask_Defaults(UiRuntimeTaskConfig *cfg, uint32_t (*now_ms)(void), uint8_t *picture, uint32_t picture_capacity);

@@ -16,6 +16,7 @@
 
 #include "UiRuntimeTask.h"
 #include "ui_pin_fram.h"
+#include "ui_pin_order_fram.h"
 #include "ui_screens.h"
 
 static int failures = 0;
@@ -121,6 +122,49 @@ static void press_digits(const char *digits)
         UiRuntimeTask_Touch(NULL, (uint8_t)(UI_ACTID_PIN_DIGIT_0 + (*c - '0')), 1);
         UiRuntimeTask_Touch(NULL, (uint8_t)(UI_ACTID_PIN_DIGIT_0 + (*c - '0')), 0);
     }
+}
+
+static void test_the_counter_of_the_order_survives_a_cut(void)
+{
+    FramI2c_t fram;
+    ui_pin_order_fram_t cell;
+    ui_pin_order_counter_t counter;
+    uint32_t value = 99u;
+    reset_doubles();
+    FramI2c_Init(&fram, &fram_bus);
+    cell.fram = &fram;
+    ui_pin_order_fram_counter(&counter, &cell);
+    CHECK(UI_PIN_ORDER_FRAM_BASE + 2u * UI_PIN_ORDER_CELL_BYTES == UI_PIN_FRAM_BASE, "the cell ends where the slots of the PIN begin");
+    CHECK(counter.load(counter.context, &value) == 0 && value == 0u, "a chip never written holds 0");
+    memset(fram_memory, 0x00, sizeof(fram_memory));
+    CHECK(counter.load(counter.context, &value) == 0 && value == 0u, "so does an erased one");
+    CHECK(counter.save(counter.context, 5u) == 0 && counter.load(counter.context, &value) == 0 && value == 5u, "a saved counter is read back");
+    CHECK(counter.save(counter.context, 9u) == 0 && counter.load(counter.context, &value) == 0 && value == 9u, "the next one goes to the other record");
+    fram_memory[UI_PIN_ORDER_FRAM_BASE + UI_PIN_ORDER_CELL_BYTES + 4u] ^= 0x01u; /* the record of 9, cut half way */
+    CHECK(counter.load(counter.context, &value) == 0 && value == 5u, "a damaged record leaves the older one");
+    CHECK(counter.save(counter.context, 9u) == 0 && counter.load(counter.context, &value) == 0 && value == 9u, "and the save goes over the damaged one");
+    CHECK(counter.save(counter.context, 12u) == 0 && counter.load(counter.context, &value) == 0 && value == 12u, "then over the older one");
+    memset(&fram_memory[UI_PIN_ORDER_FRAM_BASE], 0x5A, 2u * UI_PIN_ORDER_CELL_BYTES);
+    CHECK(counter.load(counter.context, &value) != 0 && counter.save(counter.context, 13u) != 0, "two records of rubbish are an error, and nothing is written over them");
+    fram_fail = 1;
+    CHECK(counter.load(counter.context, &value) != 0 && counter.save(counter.context, 13u) != 0, "a chip that does not answer is an error");
+}
+
+static void test_the_order_is_asked_for_only_with_its_three_pieces(void)
+{
+    static const uint8_t key[UI_PIN_ORDER_KEY_BYTES] = {1};
+    reset_doubles();
+    UiRuntimeTaskConfig cfg = full_config();
+    CHECK(cfg.pin_order_key == NULL && cfg.pin_order_period_ms == URT_PIN_ORDER_PERIOD_MS && cfg.pin_order_attempts == URT_PIN_ORDER_ATTEMPTS, "no key as it ships");
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK && UiRuntimeTask_Runtime()->pin_order == NULL, "without a key no order is asked for");
+    cfg.pin_order_key = key;
+    cfg.fram_bus = NULL;
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK && UiRuntimeTask_Runtime()->pin_order == NULL, "nor without the F-RAM");
+    cfg.fram_bus = &fram_bus;
+    cfg.spi_transact = NULL;
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK && UiRuntimeTask_Runtime()->pin_order == NULL, "nor without the link");
+    cfg.spi_transact = spi_transact;
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_OK && UiRuntimeTask_Runtime()->pin_order != NULL, "with the three it is");
 }
 
 static void test_a_refused_configuration_leaves_the_task_not_running(void)
@@ -559,6 +603,8 @@ int main(void)
     test_a_task_that_does_not_run_pumps_nothing();
     test_a_new_init_forgets_a_held_request();
     test_the_numbers_are_the_ones_of_the_screens();
+    test_the_counter_of_the_order_survives_a_cut();
+    test_the_order_is_asked_for_only_with_its_three_pieces();
     if (failures != 0) {
         printf("test_ui_runtime_task: %d check(s) FAILED\n", failures);
         return 1;

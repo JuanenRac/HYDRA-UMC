@@ -12,12 +12,15 @@
 #include <string.h>
 
 #include "ui_pin_fram.h"
+#include "ui_pin_order_fram.h"
 #include "ui_screens.h"
 
 static ui_runtime_t g_rt;
 static ui_pin_store_t g_pin;
 static ui_pin_fram_t g_pin_adapter;
 static FramI2c_t g_fram;
+static ui_pin_order_t g_pin_order;
+static ui_pin_order_fram_t g_pin_order_cell;
 static UiRuntimeTaskConfig g_cfg;
 static int g_running;
 
@@ -107,6 +110,8 @@ void UiRuntimeTask_Defaults(UiRuntimeTaskConfig *cfg, uint32_t (*now_ms)(void), 
     cfg->ui = &UI_CONFIG_DEFAULT;
     cfg->picture = picture;
     cfg->picture_capacity = picture_capacity;
+    cfg->pin_order_period_ms = URT_PIN_ORDER_PERIOD_MS;
+    cfg->pin_order_attempts = URT_PIN_ORDER_ATTEMPTS;
 }
 
 UiRuntimeTaskStatus UiRuntimeTask_Init(const UiRuntimeTaskConfig *cfg)
@@ -147,6 +152,14 @@ UiRuntimeTaskStatus UiRuntimeTask_Init(const UiRuntimeTaskConfig *cfg)
     ports.save_setting = UiRuntimeTask_SaveSetting;
     ports.context = NULL;
     ui_runtime_init(&g_rt, g_cfg.ui, &ports, &g_pin, g_cfg.picture, g_cfg.picture_capacity);
+    /* the order that resets the PIN needs all three: the key, the F-RAM that keeps its counter and the link it arrives on */
+    if (g_cfg.pin_order_key != NULL && g_cfg.fram_bus != NULL && g_cfg.spi_transact != NULL) {
+        ui_pin_order_counter_t counter;
+        g_pin_order_cell.fram = &g_fram;
+        ui_pin_order_fram_counter(&counter, &g_pin_order_cell);
+        ui_pin_order_init(&g_pin_order, g_cfg.spi_transact, g_cfg.spi_context, &g_rt.pin, &counter, g_cfg.pin_order_key, 1u, g_cfg.pin_order_period_ms, g_cfg.pin_order_attempts);
+        ui_runtime_attach_pin_order(&g_rt, &g_pin_order);
+    }
     g_running = 1;
     return URT_OK;
 }
