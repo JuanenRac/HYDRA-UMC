@@ -169,7 +169,16 @@ The CM7 lets the stack run only while both channels permit it, the answer of the
 
 A stop that the CM7 itself is asked for (the STOP button of the display, `docs/UI_STACK_H757.md`) enters through `EstopEmit_RequestTrip`: it latches the stop of the emitter at once, so the `TRIP` with the reason leaves in the next step without a poll of the CM4 in the way, a reason that is not known goes out as unspecified, a release in progress is cancelled, and the next query makes the CM4 take the stop too. Nothing in it waits or sends.
 
-Open, and kept at the conservative value: the pin of the line (a netlist fact), the task of the CM7 that runs the emitter and the receive filter that hands it the `ESTOP_STATE` frames of the boards (until then nothing runs the emitter and a build with the CM4 server on emits no heartbeat, which the boards treat as a stop), and the timing, which is checked on the bench (row 51 of `docs/BENCH_TESTS.md`). Nothing of this has run on a board.
+**The task of the CM7** (`src/mcu_stm32h757/CM7/EstopCm7.c`, switch `HYDRA_ESTOP_CM7`, off as it ships) runs the emitter above every other task, every millisecond:
+
+- **Receive.** The stack-bus start-up stage adds two filters that send `0x001` and the `ESTOP_STATE` of the eight slots to RX FIFO1 of FDCAN1, which only the emitter reads. The gateway reads RX FIFO0, so an `ESTOP_STATE` is never taken as the answer of a request to a board, and never dropped while the gateway waits.
+- **Mailbox.** The gateway and the emitter share it. While the gateway uses it the emitter does not ask (the freshness of the last answer decides, as with a lost answer), and the gateway refuses the two frame types of the question about the stop (`0x30`, `0x31`) when the host asks for them.
+- **Transmit.** The gateway queues its frames with the interrupts off, because the emitter is a task of a higher priority that uses the same transmit FIFO.
+- **Display.** With `HYDRA_UI_RUNTIME_CM7` on, the request of the STOP button is handed to the emitter on the next step.
+
+The pin the CM7 reads the line on comes from the netlist and has no default (`HYDRA_ESTOP_LINE_CM7_PORT`, `HYDRA_ESTOP_LINE_CM7_PIN`, `HYDRA_ESTOP_LINE_CM7_CLOCK_ENABLE`); it has a pull-down. Without a stack bus the task does not start and nothing is sent, which the boards treat as a stop. A controller that goes bus-off is not restarted by this unit: it sends nothing more until a reset, and the stack stays stopped.
+
+Open, and kept at the conservative value: the two pins of the line (a netlist fact), and the timing, which is checked on the bench (rows 51 and 55 of `docs/BENCH_TESTS.md`). Nothing of this has run on a board.
 
 ## Related
 

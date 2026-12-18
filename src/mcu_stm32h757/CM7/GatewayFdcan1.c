@@ -8,6 +8,10 @@
  * ========================================================================== */
 #include "GatewayFdcan1.h"
 
+#ifndef HYDRA_ESTOP_CM7
+#define HYDRA_ESTOP_CM7 0 /* 1: the stop emitter (EstopCm7.h) shares the transmit FIFO */
+#endif
+
 #if HYDRA_GATEWAY_FDCAN1
 
 static FDCAN_HandleTypeDef *g_fdcan;
@@ -30,7 +34,16 @@ static int GatewayFdcan1_Tx(void *ctx, uint32_t id, const uint8_t *data, uint8_t
     header.MessageMarker = 0u;
     uint8_t copy[8];
     for (unsigned i = 0; i < 8u; i++) copy[i] = data[i];
+#if HYDRA_ESTOP_CM7
+    /* the stop emitter is a task of a higher priority that uses the same transmit FIFO: it must not run between the two halves of the queuing */
+    const uint32_t masked = __get_PRIMASK();
+    __disable_irq();
+    const int queued = HAL_FDCAN_AddMessageToTxFifoQ(g_fdcan, &header, copy) == HAL_OK;
+    __set_PRIMASK(masked);
+    return queued;
+#else
     return HAL_FDCAN_AddMessageToTxFifoQ(g_fdcan, &header, copy) == HAL_OK;
+#endif
 }
 
 static int GatewayFdcan1_Rx(void *ctx, uint32_t *id, uint8_t *data, uint8_t *dlc)

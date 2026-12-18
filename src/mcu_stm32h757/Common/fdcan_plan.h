@@ -44,6 +44,13 @@
 #define FDCP_ESTOP_ID 0x001UL
 #define FDCP_ESTOP_MASK 0x7FFUL
 
+/* the ESTOP_STATE of the boards: offset 0x1D of the window of 0x40 identifiers of each of the eight slots (0x61D, 0x65D, ... 0x7DD) */
+#define FDCP_STACKA_SLOT_WINDOW 0x40UL
+#define FDCP_ESTOP_STATE_ID 0x61DUL
+#define FDCP_ESTOP_STATE_MASK 0x63FUL
+#define FDCP_STOP_RX1_ELEMENTS 16UL
+#define FDCP_FILTERS_MAX 4u
+
 #define FDCP_OK 0
 #define FDCP_E_ARG 1
 #define FDCP_E_KERNEL 2
@@ -73,8 +80,10 @@ typedef struct {
     uint32_t actual_bps, actual_sample_permille;
     uint32_t rx_elements, tx_elements;
     uint32_t ram_offset;   /* where this controller starts in the message RAM, in words (Init.MessageRAMOffset) */
-    uint32_t filter_count; /* 1 or 2 */
-    FdcpFilter filter[2];
+    uint32_t filter_count; /* 1 to FDCP_FILTERS_MAX */
+    FdcpFilter filter[FDCP_FILTERS_MAX];
+    uint32_t filter_fifo1; /* bit i set: what filter i accepts goes to RX FIFO1 instead of RX FIFO0 */
+    uint32_t rx1_elements; /* elements of RX FIFO1; 0 when no filter uses it */
 } FdcpPlan;
 
 static inline void FdcanPlan_Defaults(FdcpConfig *c)
@@ -130,6 +139,8 @@ static inline int FdcanPlan_Make(const FdcpConfig *c, FdcpPlan *plan)
         plan->filter[0].mask = FDCP_STACKA_FILTER_MASK;
         plan->ram_offset = 0u;
         plan->filter_count = 1u;
+        plan->filter_fifo1 = 0u;
+        plan->rx1_elements = 0u;
         if (c->estop_filter) {
             plan->filter[1].id = FDCP_ESTOP_ID;
             plan->filter[1].mask = FDCP_ESTOP_MASK;
@@ -143,7 +154,22 @@ static inline int FdcanPlan_Make(const FdcpConfig *c, FdcpPlan *plan)
 /* The words of the message RAM that a plan uses. */
 static inline uint32_t FdcanPlan_RamWords(const FdcpPlan *p)
 {
-    return p->filter_count + (p->rx_elements + p->tx_elements) * FDCP_ELEMENT_WORDS;
+    return p->filter_count + (p->rx_elements + p->rx1_elements + p->tx_elements) * FDCP_ELEMENT_WORDS;
+}
+
+/* For the core that runs the stop emitter: the ESTOP_STATE of the boards and the stop frame 0x001 go to RX FIFO1, apart from the window of the boards (RX FIFO0), which the gateway reads.
+ * The first filter that matches wins, so these two come before the window. The plan is the one FdcanPlan_Make wrote; applying it twice changes nothing. */
+static inline void FdcanPlan_AddStopReceive(FdcpPlan *plan)
+{
+    plan->filter[0].id = FDCP_ESTOP_STATE_ID;
+    plan->filter[0].mask = FDCP_ESTOP_STATE_MASK;
+    plan->filter[1].id = FDCP_ESTOP_ID;
+    plan->filter[1].mask = FDCP_ESTOP_MASK;
+    plan->filter[2].id = FDCP_STACKA_FILTER_ID;
+    plan->filter[2].mask = FDCP_STACKA_FILTER_MASK;
+    plan->filter_count = 3u;
+    plan->filter_fifo1 = 0x3u;
+    plan->rx1_elements = FDCP_STOP_RX1_ELEMENTS;
 }
 
 /* Puts `second` in the message RAM right after `first`; FDCP_E_RAM (and `second` unchanged) when it would pass the end of the block. */

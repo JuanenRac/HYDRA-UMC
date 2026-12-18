@@ -63,9 +63,10 @@
 #include "Cm7Bringup.h" /* an empty unit while HYDRA_CM7_BRINGUP is 0 */
 #include "GatewayCm7.h"  /* an empty unit while HYDRA_GATEWAY_CM7 is 0 */
 #include "UiRuntimeTask.h" /* an empty unit while HYDRA_UI_RUNTIME_CM7 is 0 */
+#include "EstopCm7.h"      /* an empty unit while HYDRA_ESTOP_CM7 is 0 */
 
-#if HYDRA_GATEWAY_CM7
-#include "ipc_hal.h" /* the operations on the mailbox; it refreshes this watchdog (the handle below) while the gateway waits for the other core */
+#if HYDRA_GATEWAY_CM7 || HYDRA_ESTOP_CM7
+#include "ipc_hal.h" /* the operations on the mailbox; it refreshes this watchdog (the handle below) while the gateway or the stop emitter waits for the other core */
 IWDG_HandleTypeDef hiwdg;
 #else
 static IWDG_HandleTypeDef hiwdg;
@@ -113,6 +114,32 @@ static void vGatewayTask(void *pvParameters)
 }
 #endif
 
+#if HYDRA_ESTOP_CM7
+#if !HYDRA_CM7_BRINGUP || !HYDRA_FDCAN1_START
+#error "the stop emitter needs the stack bus of the start-up list: build it with HYDRA_CM7_BRINGUP=1 and HYDRA_FDCAN1_START=1"
+#endif
+/* The task of the stop emitter (EstopCm7.h), above every other task: a request of the gateway that waits for the bus never delays a TRIP or the heartbeat. The status of the start is kept
+ * for the debug port: 0 is an emitter that runs. When it does not start nothing is sent on 0x001, which the boards treat as a stop. */
+volatile int g_estop_status = -1;
+static volatile uint8_t g_mailbox_busy; /* set by the gateway around its use of the mailbox, which the emitter shares */
+
+#if HYDRA_UI_RUNTIME_CM7
+static void EstopPumpUi(uint32_t now_ms)
+{
+  (void)UiRuntimeTask_PumpStop(now_ms); /* the STOP button of the display: kept by the task of the interface until the emitter takes it */
+}
+#endif
+
+static void vEstopTask(void *pvParameters)
+{
+  (void)pvParameters;
+  for (;;) {
+    EstopCm7_Step(HAL_GetTick());
+    vTaskDelay(pdMS_TO_TICKS(ESTOPCM7_STEP_MS));
+  }
+}
+#endif
+
 #if HYDRA_UI_RUNTIME_CM7
 /* The task of the interface (UiRuntimeTask.h): the poll of the link and the view-model at a priority below the gateway, so the check of the PIN never delays a frame of the stop. The status of
  * the start is kept for the debug port: 0 is a task that runs. A task that does not start changes nothing else: the stop input, the stack bus and the gateway do not depend on it. */
@@ -152,8 +179,10 @@ int main(void)
 
   HAL_Init();
 
-#if HYDRA_GATEWAY_CM7
+#if HYDRA_GATEWAY_CM7 || HYDRA_ESTOP_CM7
   FDCAN_HandleTypeDef *stack_bus = NULL; /* FDCAN1 as the stack-bus stage left it, when that stage worked */
+#endif
+#if HYDRA_GATEWAY_CM7
   FDCAN_HandleTypeDef *field_bus = NULL; /* FDCAN2 as the field-bus stage left it, when that stage worked */
 #endif
 #if HYDRA_CM7_BRINGUP
@@ -165,7 +194,7 @@ int main(void)
       __disable_irq();
       for (;;) { }
     }
-#if HYDRA_GATEWAY_CM7 && HYDRA_FDCAN1_START
+#if (HYDRA_GATEWAY_CM7 || HYDRA_ESTOP_CM7) && HYDRA_FDCAN1_START
     if ((bringup.ok >> CM7B_STAGE_STACK_BUS) & 1u) stack_bus = Cm7Bringup_StackBus();
 #endif
 #if HYDRA_GATEWAY_CM7 && HYDRA_FDCAN2_START
@@ -182,6 +211,25 @@ int main(void)
 
   xTaskCreate(vBlinkTask, "blink", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, NULL);
 
+#if HYDRA_ESTOP_CM7
+  /* The stop emitter of the CM7 (EstopCm7.h): it starts stopped, asks the CM4 over the mailbox and reads its line, and takes the stop frames from RX FIFO1 of FDCAN1. */
+  __HAL_RCC_HSEM_CLK_ENABLE();
+  {
+    EstopCm7Config estop = {0};
+    estop.bus = stack_bus;
+    estop.ipc = &IPC_HAL_OPS;
+    estop.mailbox = IPC_MAILBOX;
+#if HYDRA_GATEWAY_CM7
+    estop.mailbox_busy = &g_mailbox_busy;
+#endif
+#if HYDRA_UI_RUNTIME_CM7
+    estop.pump = EstopPumpUi;
+#endif
+    g_estop_status = (int)EstopCm7_Init(&estop, HAL_GetTick());
+    if (g_estop_status == (int)ESTOPCM7_OK) xTaskCreate(vEstopTask, "estop", 4u * configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 3, NULL);
+  }
+#endif
+
 #if HYDRA_GATEWAY_CM7
   /* The gateway of the CM7 (GatewayCm7.h): it binds the stack tier to the FDCAN1 the stages left started (none: the host gets STATUS_ERROR for that tier), builds the dispatch over the
    * mailbox of the hardware semaphores and starts SPI3 last. A gateway that does not start leaves the status below set and the host link silent; nothing else changes, and the
@@ -192,6 +240,9 @@ int main(void)
     GatewayCm7_Defaults(&gateway, stack_bus, &IPC_HAL_OPS, NULL, IPC_MAILBOX);
     gateway.kick = GatewayKick;
     gateway.field_bus = field_bus; /* NULL unless the field-bus stage worked and the field tier is built (HYDRA_GATEWAY_FDCAN2): tier 3 is then not routed */
+#if HYDRA_ESTOP_CM7
+    gateway.mailbox_busy = &g_mailbox_busy;
+#endif
 #if HYDRA_CM7_BRINGUP && HYDRA_FDCAN1_START
     if (stack_bus != NULL) {
       gateway.error_counters = Fdcan1Start_ErrorCounters;
@@ -210,8 +261,11 @@ int main(void)
 #if HYDRA_CM7_BRINGUP && HYDRA_FRAM_I2C4_CM7
     ui.fram_bus = Cm7Bringup_FramBus(); /* NULL when the stage did not work: then no PIN is accepted */
 #endif
-    /* ui.stop_sink stays NULL: the task of the CM7 that runs the stop emitter (Common/estop_link.h) and would call UiRuntimeTask_PumpStop every pass is not written yet (docs/ESTOP_CAN.md), so a
-     * request of the STOP button is kept, never sent from here. The physical stop input does not depend on it. */
+    /* With the stop emitter built (HYDRA_ESTOP_CM7) a request of the STOP button goes to it; without it the sink stays NULL and the request is kept, never sent from here. The physical stop
+     * input does not depend on it. */
+#if HYDRA_ESTOP_CM7
+    ui.stop_sink = EstopCm7_RequestTrip;
+#endif
     g_ui_runtime_status = (int)UiRuntimeTask_Init(&ui);
     if (g_ui_runtime_status == (int)URT_OK) xTaskCreate(vUiRuntimeTask, "ui_runtime", URT_TASK_STACK_FACTOR * configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + URT_TASK_PRIORITY, NULL);
   }

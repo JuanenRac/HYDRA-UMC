@@ -12,7 +12,7 @@
 
 uint32_t Fdcan1Start_Run(FDCAN_HandleTypeDef *hfdcan, const FdcpPlan *plan)
 {
-    if (hfdcan == NULL || hfdcan->Instance == NULL || plan == NULL || plan->filter_count < 1u || plan->filter_count > 2u) return FDS_FAULT_ARG;
+    if (hfdcan == NULL || hfdcan->Instance == NULL || plan == NULL || plan->filter_count < 1u || plan->filter_count > FDCP_FILTERS_MAX) return FDS_FAULT_ARG;
 
     hfdcan->Init.FrameFormat = FDCAN_FRAME_CLASSIC;
     hfdcan->Init.Mode = FDCAN_MODE_NORMAL;
@@ -32,7 +32,8 @@ uint32_t Fdcan1Start_Run(FDCAN_HandleTypeDef *hfdcan, const FdcpPlan *plan)
     hfdcan->Init.ExtFiltersNbr = 0;
     hfdcan->Init.RxFifo0ElmtsNbr = plan->rx_elements;
     hfdcan->Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_8;
-    hfdcan->Init.RxFifo1ElmtsNbr = 0;
+    hfdcan->Init.RxFifo1ElmtsNbr = plan->rx1_elements;
+    hfdcan->Init.RxFifo1ElmtSize = FDCAN_DATA_BYTES_8;
     hfdcan->Init.RxBuffersNbr = 0;
     hfdcan->Init.TxEventsNbr = 0;
     hfdcan->Init.TxBuffersNbr = 0;
@@ -47,7 +48,7 @@ uint32_t Fdcan1Start_Run(FDCAN_HandleTypeDef *hfdcan, const FdcpPlan *plan)
         filter.IdType = FDCAN_STANDARD_ID;
         filter.FilterIndex = i;
         filter.FilterType = FDCAN_FILTER_MASK;
-        filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
+        filter.FilterConfig = ((plan->filter_fifo1 >> i) & 1u) != 0u ? FDCAN_FILTER_TO_RXFIFO1 : FDCAN_FILTER_TO_RXFIFO0;
         filter.FilterID1 = plan->filter[i].id;
         filter.FilterID2 = plan->filter[i].mask;
         if (HAL_FDCAN_ConfigFilter(hfdcan, &filter) != HAL_OK) faults |= FDS_FAULT_FILTER;
