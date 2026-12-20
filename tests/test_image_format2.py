@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Header format 2, the trust table and its public source file: the host reference held to the shared vectors and to hand-written verdicts.
 Every key made here is a throwaway: derived from a label or generated at random for the test, never stored."""
 import copy

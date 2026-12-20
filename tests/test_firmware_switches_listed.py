@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """Every switch that a CM7 driver header ships off is named in docs/FIRMWARE_SWITCHES.md."""
 import re
 import unittest

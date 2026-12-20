@@ -4,6 +4,10 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- The name and e-mail of the author are now in the file headers.
+
 - **The greatest counter of the order that resets the operator PIN has its cell in the F-RAM (`src/ui_h757/core/ui_pin_order_fram.h`):** two records with a mark and a CRC-32, written in turn just below the slots of the PIN, so a power cut during a save leaves the older one; two records of rubbish or a chip that does not answer refuse the order. The task of the interface (`HYDRA_UI_RUNTIME_CM7`) joins the order to the runtime only when it is given the key, the F-RAM bus and the link; the key has no source yet, so as it ships nothing is asked for. Host tests in `tests/test_ui_runtime_task.c`. Nothing ran on a board (evidence: simulator).
 
 - **The CM7 of the H757 board has the task that sends the frames of the emergency stop, off as it ships (`src/mcu_stm32h757/CM7/EstopCm7.c`, `EstopCm7.h`, switch `HYDRA_ESTOP_CM7`):** above every other task and every millisecond it takes the request of the STOP button of the display, reads the frames of the stop, asks the CM4 over the mailbox, reads its line and puts `TRIP`, `ALIVE` and `RELEASE` on `0x001`. The stack-bus stage sends `0x001` and the `ESTOP_STATE` of the eight slots to RX FIFO1 of FDCAN1, so the gateway never takes one as the answer of a request; the two share the mailbox (the emitter does not ask while the gateway uses it, the gateway refuses to the host the question about the stop) and the transmit FIFO (the gateway queues with the interrupts off). The pin of the line has no default and the build stops without it; without a stack bus the task does not start and nothing is sent. Host test `tests/test_estop_cm7.c` against a double of the HAL and the real CM4 side of the mailbox, source guards in `tests/test_estop_cm7.py`, compile check in `tools/build_firmware.py`; documented in `docs/ESTOP_CAN.md` and `docs/FIRMWARE_SWITCHES.md`; bench row 55 of `docs/BENCH_TESTS.md` is not executed. Nothing ran on a board (evidence: simulator); this is not a certified safety function.

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
 /* TweetNaCl (20140427), by Daniel J. Bernstein, Wesley Janssen, Tanja Lange, Peter Schwabe, Matthew Dempsky, Sjaak Smetsers,
  * Bernard van Gastel, Joost Rijneveld and others. Public domain: see THIRD_PARTY_NOTICES.md at the root of the repository.
  * Only Ed25519 verification is used by the bootloader (through update_signature.c); the linker drops the rest.

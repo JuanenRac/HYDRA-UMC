@@ -1,3 +1,5 @@
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
 /* Host test of the choice of the default platform (platform_profile.h): a build that names no platform gets the H757 unless HYDRA_DEFAULT_PLATFORM_H757 is 0 (the explicit H745 profile), a platform named on
  * the command line always wins, and the numbers that follow are those of the platform that was chosen. Build with -DEXPECT_PLATFORM=745 or -DEXPECT_PLATFORM=757 and the definitions to try. */
 #include <stdio.h>

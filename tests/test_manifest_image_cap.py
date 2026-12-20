@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """generate_manifest.py: an image longer than its region is refused, the switch of the metadata in two sectors changes the room, and the report says what fits."""
 import importlib.util
 import tempfile

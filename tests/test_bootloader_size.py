@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """tools/bootloader_size.py: the regions come from the linker script, the size output is parsed, and a bootloader that leaves too little room fails."""
 import importlib.util
 import sys

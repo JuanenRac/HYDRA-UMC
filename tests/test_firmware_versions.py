@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """show_component_version.py only reads; bump_firmware_versions.py raises what it is told to; the build scripts do neither."""
 import subprocess
 import sys

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """The host C tests compile only on a CI runner or with ALLOW_LOCAL_BUILD=1 (tools/local_build.py). Nothing here compiles."""
 from __future__ import annotations
 

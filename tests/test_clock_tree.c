@@ -1,3 +1,5 @@
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
 /* Host test of the clock tree of the H757 platform: the header refuses to compile when the profile does not add up (see clock_tree.h), and these checks
  * recompute the same numbers at run time and look at the values the register code will use. Build with -DHYDRA_PLATFORM_H757. */
 #include <stdio.h>
