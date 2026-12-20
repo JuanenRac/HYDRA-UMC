@@ -4,6 +4,8 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- Dependabot proposes dependency updates once a week, grouped.
+
 ### Changed
 
 - The name and e-mail of the author are now in the file headers.
