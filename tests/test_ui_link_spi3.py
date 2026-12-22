@@ -99,7 +99,7 @@ class SharedLineTests(unittest.TestCase):
     def test_the_whole_run_is_one_owner_at_a_time_with_the_frames_of_each(self):
         simulator, report = sim(2000)
         timeline = ends(simulator.bus)
-        for (s0, e0, w0, _), (s1, _, w1, _) in zip(timeline, timeline[1:]):
+        for (_s0, e0, w0, _), (s1, _, w1, _) in zip(timeline, timeline[1:], strict=False):
             self.assertLessEqual(e0 + simulator.join.cs_gap_us, s1, f"{w0} then {w1} overlap or are closer than the gap")
         self.assertEqual({size for _, who, size in simulator.bus.log if who == join.HOST}, {128})
         ui_sizes = [size for _, who, size in simulator.bus.log if who == join.UI]
@@ -154,7 +154,7 @@ class SharedLineTests(unittest.TestCase):
         self.assertLess(report.ui.answered, deferred.ui.answered + 1)
         self.assertFalse(simulator.line.holding)
         timeline = ends(simulator.bus)
-        for (_, e0, _, _), (s1, _, _, _) in zip(timeline, timeline[1:]):
+        for (_, e0, _, _), (s1, _, _, _) in zip(timeline, timeline[1:], strict=False):
             self.assertLessEqual(e0, s1, "even then the chip select is never low twice")
 
 
@@ -254,7 +254,7 @@ class NoisyRunTests(unittest.TestCase):
         self.assertLessEqual(report.max_hold_us, join.worst_case_hold_us(simulator.join, READY))
         self.assertIsNone(simulator.bus.owner)
         timeline = ends(simulator.bus)
-        for (_, e0, _, _), (s1, _, _, _) in zip(timeline, timeline[1:]):
+        for (_, e0, _, _), (s1, _, _, _) in zip(timeline, timeline[1:], strict=False):
             self.assertLessEqual(e0 + simulator.join.cs_gap_us, s1)
 
 
