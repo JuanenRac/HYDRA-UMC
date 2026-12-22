@@ -6,6 +6,10 @@ All notable changes to the hardware and core firmware will be documented in this
 
 - Dependabot proposes dependency updates once a week, grouped.
 
+### Added
+
+- **The join between the exchange of the display and the host link on the one SPI3 and chip select is defined in the simulator (`tools/ui_link_spi3.py`, `config/ui_link_spi3.cfg`, `docs/UI_LINK_SPI.md`):** the two users of the line run on one clock in microseconds from the speed of the platform profile. One owner at a time (an exchange keeps the line from its request to the end of its 270-byte window; a host-link frame clocked in between would take the answer, which the model can show with `defer_host_link = 0`), the poll of the host link is deferred while the display holds the line (no transaction, no failure, the staged frame is kept), the host link keeps `host_window_ms` after every exchange so a display that asks all the time cannot starve it, the chip select stays high `cs_gap_us` between transactions, and `check_join` refuses numbers whose worst-case hold is longer than `max_hold_ms` (the starting `ready_timeout_polls` with a wired READY line would hold about 600 ms and is refused). A simulated Jetson side of the host link can fail, go silent or damage frames. Tests: `tests/test_ui_link_spi3.py` (frames and the 270-byte window on the shared line, one owner at a time, deferral, window, bounds, lost, damaged and cut answers, a peripheral that fails, a dead host on either side, a seeded noisy run that is the same every time and never shows a wrong picture). The driver `HostLinkSpi3` was not changed: its entry point for the exchange and the logic analyser test on SPI3 (bench row 56 of `docs/BENCH_TESTS.md`) stay pending. Nothing ran on a board or on a Jetson (evidence: simulator).
+
 ### Changed
 
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
