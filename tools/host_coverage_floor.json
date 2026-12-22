@@ -109,6 +109,7 @@
     "src/mcu_stm32h757/CM7/DisplayLtdc.c": 100,
     "src/mcu_stm32h757/CM7/UiRuntimeTask.c": 98,
     "src/mcu_stm32h757/CM7/UiTask.c": 100,
+    "src/ui_h757/core/ui_link_spi.c": 95,
     "src/ui_h757/core/ui_lvgl.c": 97,
     "src/ui_h757/core/ui_lvgl_screens.c": 99,
     "src/mcu_stm32h757/Common/display_plan.h": 100,
