@@ -174,6 +174,8 @@ def table() -> list[HostTest]:
         HostTest("ui_runtime_task", "tests/test_ui_runtime_task.c", (f"{H7}/CM7", f"{H7}/CM4", "src/ui_h757/core"), defines=("HYDRA_UI_RUNTIME_CM7=1",),
                  extra_sources=(f"{H7}/CM7/UiRuntimeTask.c", "src/ui_h757/core/ui_runtime.c", "src/ui_h757/core/ui_core.c", "src/ui_h757/core/ui_link.c", "src/ui_h757/core/ui_pin.c",
                                 "src/ui_h757/core/ui_pin_order.c")),
+        HostTest("ui_link_spi", "tests/test_ui_link_spi.c", ("src/ui_h757/core",), defines=("HYDRA_UI_LINK_SPI=1",),
+                 extra_sources=("src/ui_h757/core/ui_link_spi.c", "src/ui_h757/core/ui_link.c", "src/ui_h757/core/ui_pin.c")),
         HostTest("ui_lvgl", "tests/test_ui_lvgl.c", ("tests/stubs/ui_screens_library", "src/ui_h757/core", "src/ui_h757/test"), defines=("HYDRA_UI_LVGL_SCREENS=1", "HYDRA_UI_LIBRARY_DOUBLE=1"),
                  extra_sources=("src/ui_h757/core/ui_lvgl.c", "src/ui_h757/core/ui_lvgl_screens.c", "src/ui_h757/core/ui_core.c")),
         HostTest("clock_config@h757", "tests/test_clock_config.c", (f"{H7}/Common", "tests"), defines=("HYDRA_PLATFORM_H757",)),
