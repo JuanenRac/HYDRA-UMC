@@ -22,6 +22,18 @@ An answer is returned to the interface only when its length field fits the windo
 
 SPI3 also carries the host link of the gateway. The exchange of the interface asks for the line first (`acquire`) and gives it back (`release`); a line that is not free makes the exchange return -1 without clocking anything (counted as `line_busy`). Who owns the line between the host-link transactions is the job of the code that fills `acquire`; see the pending list.
 
+### The join with `HostLinkSpi3`, as the simulator models it
+
+`tools/ui_link_spi3.py` puts the two users of SPI3 and of its chip select (PA15) on one clock, with the numbers of `config/ui_link_spi3.cfg`:
+
+- **One owner at a time.** A host-link transaction is one 128-byte frame. An exchange of the display holds the line from its request to the end of its 270-byte window, because a host-link frame clocked in between would take the answer the host staged: with `defer_host_link = 0` the model shows that cost (the window comes back with no frame and the exchange spends a try). The model refuses two owners at once and a chip select taken while it is low.
+- **The host link is deferred, not failed.** While the display holds the line the poll of the host link does nothing: no transaction, no failure counted, and the frame it had staged stays staged and goes out afterwards.
+- **The host link keeps a window.** After every exchange of the display the line is the host link's for `host_window_ms`; an exchange asked for earlier waits the rest of the window out with the line free (the chunks of a picture follow each other, so refusing them would lose the picture), so a display that asks all the time cannot starve the host link. The chip select stays high at least `cs_gap_us` between two transactions of anybody.
+- **The worst case is bounded.** One exchange never keeps the line longer than `max_tries * (request + window + 2 gaps + the wait for the answer)`; `check_join` refuses numbers whose worst case is above `max_hold_ms`. With the values that ship (READY not wired, a fixed wait of 5 ms) it is about 16 ms; with READY wired and the starting `ready_timeout_polls = 200` it would be about 600 ms, so the join refuses it until the polls are lowered.
+- **Entry point the driver needs.** `HostLinkSpi3` has no way to clock a request of up to 270 bytes, then a window of 270, with the line asked for and given back; the model fixes what it must do (above) and nothing in the driver was changed.
+
+The simulated Jetson side of the host link (`HostWire`) can fail a transaction, answer with the floating line or damage a frame, and the tests show that none of it touches the display and the other way round. Time is in microseconds from the speed of the profile (12.5 MHz: 82 us for a host-link frame, 173 us for a window).
+
 ## Files
 
 | Piece | File |
@@ -29,7 +41,8 @@ SPI3 also carries the host link of the gateway. The exchange of the interface as
 | The adapter (off by default, `HYDRA_UI_LINK_SPI`) | `src/ui_h757/core/ui_link_spi.c`, `ui_link_spi.h` |
 | The numbers | `config/ui_link_spi.cfg` (starting values compiled into `ui_link_spi.h`; a test keeps the two equal) |
 | Python twin, simulated host and fault plans | `tools/ui_link_spi.py` |
-| Tests | `tests/test_ui_link_spi.py` (twin, files, source guards), `tests/test_ui_link_spi.c` (the C unit) |
+| The join with the host link on the one SPI3 (shared line, deferral, window, bounds) | `tools/ui_link_spi3.py`, numbers in `config/ui_link_spi3.cfg` |
+| Tests | `tests/test_ui_link_spi.py` (twin, files, source guards), `tests/test_ui_link_spi.c` (the C unit), `tests/test_ui_link_spi3.py` (the join) |
 
 Interface of the C unit: `ui_link_spi_init(a, cfg, ops, ctx)` takes a configuration and `ui_link_spi_ops_t` (`acquire`, `release`, `send`, `receive`, `ready`, `pause_ms`); `ui_link_spi_transact` is a `ui_link_transact_t`, so `ui_link_init(&master, ui_link_spi_transact, &adapter, ...)` is the whole join. No HAL, no allocation, the time comes in with every call.
 
@@ -39,13 +52,13 @@ Interface of the C unit: `ui_link_spi_init(a, cfg, ops, ctx)` takes a configurat
 
 ## Switch and configuration
 
-`HYDRA_UI_LINK_SPI` in the build (`docs/FIRMWARE_SWITCHES.md`), **off as it ships**: with it off `ui_link_spi.c` compiles to an empty unit and nothing in the `main` of the CM7 calls it. The numbers are in `config/ui_link_spi.cfg`. They are starting values for the bench, not measurements; `ready_known = 0` as it ships, because the schematic does not draw the READY line.
+`HYDRA_UI_LINK_SPI` in the build (`docs/FIRMWARE_SWITCHES.md`), **off as it ships**: with it off `ui_link_spi.c` compiles to an empty unit and nothing in the `main` of the CM7 calls it. The numbers are in `config/ui_link_spi.cfg` and, for the join, in `config/ui_link_spi3.cfg`. They are starting values for the bench, not measurements; `ready_known = 0` as it ships, because the schematic does not draw the READY line.
 
 ## PENDING (not invented, not known)
 
 - **The READY / IRQ line of the Jetson.** `host_control.ready.pin` of `docs/platform_profiles.json` is empty and the SPI lines of the Jetson are not joined to its connector in the schematic V1.0: the pin, its polarity, its pull and its timing are not known. The simulator only knows "high means the answer is ready".
 - **The Jetson side of the endpoint.** The service of the Jetson that answers these frames as an SPI slave does not exist yet; whether it can raise READY before the clock of the window and how long it needs to prepare an answer are not known. The answer-window time and `ready_timeout_polls` are starting values, not measurements.
-- **The join to `HostLinkSpi3`.** `HostLinkSpi3` clocks only its 128-byte frames. Clocking a request of up to 270 bytes and the window on the same peripheral, and arbitrating the chip select with the host link between two of its transactions, needs an entry point in that driver that does not exist yet (and the `acquire`/`release` it would fill). Nothing in the driver was changed.
+- **The join to `HostLinkSpi3`, on the board.** The rules of the join are defined in the simulator (above). The driver still clocks only its 128-byte frames: the entry point that clocks a request of up to 270 bytes and the window, and the `acquire`/`release` that fill the adapter (deferring the poll of the host link, keeping its window), are not written, and nothing in the driver was changed. The exact test is the logic analyser on SPI3 and PA15 with both users running (bench row 56): no host-link frame between a request and its window, the chip select high for `cs_gap_us` at least between transactions, and the longest hold under `max_hold_ms`. Not executed.
 - **SPI3 speed and the time of a transaction** at the speed the board will use, and whether the status period of `config/ui.cfg` still holds with the host link sharing the line.
 - **The panel**, its controller (ILI9881) and its reset line, which belong to the display path and not to this cable but decide whether the panel shows the degraded state or the interface after the grace of the start: not specified here.
 - **Bench row 56** of `docs/BENCH_TESTS.md`: a logic analyser on SPI3 and the READY line against a real Jetson. Not executed.
