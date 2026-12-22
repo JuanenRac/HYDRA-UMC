@@ -8,6 +8,7 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ### Changed
 
+- The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
 - The name and e-mail of the author are now in the file headers.
 
 - **The greatest counter of the order that resets the operator PIN has its cell in the F-RAM (`src/ui_h757/core/ui_pin_order_fram.h`):** two records with a mark and a CRC-32, written in turn just below the slots of the PIN, so a power cut during a save leaves the older one; two records of rubbish or a chip that does not answer refuse the order. The task of the interface (`HYDRA_UI_RUNTIME_CM7`) joins the order to the runtime only when it is given the key, the F-RAM bus and the link; the key has no source yet, so as it ships nothing is asked for. Host tests in `tests/test_ui_runtime_task.c`. Nothing ran on a board (evidence: simulator).
