@@ -6,7 +6,7 @@
  * Host test of the SPI3 driver of the bootloader as SPI master (src/mcu_stm32h757/CM7/boot/BootSpiMaster.c) against a double of the HAL (tests/stubs/h7bootspi): the double plays the pins
  * and the peripheral and records every call. One source, four cases picked by -DTEST_CASE (the driver keeps its state in statics, so each case is its own program):
  *   1  the starting values (READY not wired): the configuration given to the peripheral, the pins and their idle levels, the chip select low only during a transaction, the answer window of
- *      266 idle bytes, the abort of a transaction that failed, the wait that replaces the line, the watchdog refreshed in every wait;
+ *      270 idle bytes, the abort of a transaction that failed, the wait that replaces the line, the watchdog refreshed in every wait;
  *   2  the READY line wired on G10: its clock and its pull-down, the reads, the pause between two reads, the line as the sign that the host has something;
  *   3  the peripheral refuses to start: the driver says so, keeps saying so and never tries again;
  *   4  a set of numbers that cannot work (a divider of 3): nothing is touched.
@@ -165,7 +165,7 @@ int main(void)
     /* the second transaction: the answer window, clocked with idle bytes */
     memset(window, 0, sizeof window);
     CHECK(BootSpiMaster_Receive(0, window, SBM_ANSWER_WINDOW) == 1, "receive works");
-    CHECK(receives == 1 && size_seen == SBM_ANSWER_WINDOW && tx_all_idle, "266 bytes clocked, every one of them idle");
+    CHECK(receives == 1 && size_seen == SBM_ANSWER_WINDOW && tx_all_idle, "270 bytes clocked, every one of them idle");
     CHECK(nss_during_transfer == 0 && nss_level == 1, "the chip select is low during the window and high after it");
     CHECK(window[0] == 1u && window[1] == 4u && window[SBM_ANSWER_WINDOW - 1] == (uint8_t)((SBM_ANSWER_WINDOW - 1u) * 3u + 1u), "the window holds what the peripheral shifted in");
     CHECK(BootSpiMaster_Receive(0, window, SBM_ANSWER_WINDOW + 1u) == 0 && receives == 1, "a window longer than the idle buffer is refused before the peripheral is touched");
