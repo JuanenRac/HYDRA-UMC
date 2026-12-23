@@ -162,8 +162,8 @@ the `release` environment.
 **5. A single file signed by hand** (an APK, an archive, a manifest of another program of the ecosystem):
 
 ```powershell
-& "$work\hydra-sign.exe" sign --key "$keys\hydra_release_ed25519.pem" .ile.bin
-python tools/release_sign.py verify .ile.bin
+& "$work\hydra-sign.exe" sign --key "$keys\hydra_release_ed25519.pem" .\file.bin
+python tools/release_sign.py verify .\file.bin
 ```
 
 ## How the programs check a release
