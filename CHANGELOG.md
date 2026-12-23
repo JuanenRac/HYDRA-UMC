@@ -2,6 +2,10 @@
 
 All notable changes to the hardware and core firmware will be documented in this file.
 
+## [Unreleased]
+
+- A stray control character that broke how a document is shown has been removed.
+
 ## [0.3.7] - Emergency stop task, display link and PIN counter cell, off as shipped
 
 - **In short:** *stop:* a task on the CM7 of the H757 board sends the frames of the emergency stop. *Display:* the cable between an exchange with the Jetson and SPI3, and its join with the host link, are defined in the simulator. *Operator PIN:* the counter of the order that resets it has its cell in the F-RAM. Everything new is off as shipped.
