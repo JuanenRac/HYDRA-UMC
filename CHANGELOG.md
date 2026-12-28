@@ -4,6 +4,7 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- README (eight languages): the safety box says motion commands have moved real machines only on a 3D printer and a pick and place machine, and that no stop is a safety function.
 - A stray control character that broke how a document is shown has been removed.
 
 ## [0.3.7] - Emergency stop task, display link and PIN counter cell, off as shipped
