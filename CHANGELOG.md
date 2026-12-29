@@ -4,6 +4,7 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+- The note above the screenshots of the README is now data of `docs/screenshots.json`, so regenerating the README keeps it.
 ### Added
 
 - Screenshots of the on-board interface in the README, in the eight languages, drawn by the PC reference renderer with sample data.

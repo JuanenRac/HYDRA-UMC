@@ -1,4 +1,14 @@
 {
+  "note": {
+    "en": "Screens of the on-board interface drawn on the PC by the reference renderer (`tools/ui_render.py`) with sample data: not the output of the firmware and not a photo of a display.",
+    "es": "Pantallas de la interfaz de la placa dibujadas en el PC por el renderizador de referencia (`tools/ui_render.py`) con datos de ejemplo: no son la salida del firmware ni la foto de una pantalla.",
+    "fr": "Écrans de l'interface embarquée dessinés sur le PC par le moteur de rendu de référence (`tools/ui_render.py`) avec des données d'exemple : ce n'est ni la sortie du micrologiciel ni la photo d'un écran.",
+    "it": "Schermate dell'interfaccia di bordo disegnate sul PC dal renderer di riferimento (`tools/ui_render.py`) con dati di esempio: non sono l'uscita del firmware né la foto di un display.",
+    "de": "Bildschirme der Bedienoberfläche, am PC vom Referenz-Renderer (`tools/ui_render.py`) mit Beispieldaten gezeichnet: weder die Ausgabe der Firmware noch das Foto eines Displays.",
+    "zh": "由 PC 上的参考渲染器（`tools/ui_render.py`）使用示例数据绘制的板载界面画面：并非固件的输出，也不是显示屏的照片。",
+    "ja": "PC 上の参照レンダラー（`tools/ui_render.py`）がサンプルデータで描いた基板上インターフェースの画面です。ファームウェアの出力でもディスプレイの写真でもありません。",
+    "pt": "Ecrãs da interface da placa desenhados no PC pelo renderizador de referência (`tools/ui_render.py`) com dados de exemplo: não são a saída do firmware nem a fotografia de um ecrã."
+  },
   "screens": [
     {
       "file": "ui_alarm_dashboard_en.png",
