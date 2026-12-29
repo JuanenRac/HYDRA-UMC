@@ -132,6 +132,28 @@ flowchart LR
 
 </details>
 
+## 🖼️ Screenshots
+
+Screens of the on-board interface drawn on the PC by the reference renderer (`tools/ui_render.py`) with sample data: not the output of the firmware and not a photo of a display.
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_dashboard_en.png" alt="Dashboard with an active alarm" width="100%">
+</p>
+
+<p align="center"><em>The dashboard of the on-board interface in the alarm scene: mode, stack bus, safety zones and the STOP button that is always on screen.</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_normal_control_en.png" alt="Control screen" width="100%">
+</p>
+
+<p align="center"><em>The control screen with jog armed: axis buttons, the countdown of the arming and the hold-to-release stop.</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_alarms_en.png" alt="Alarm list" width="100%">
+</p>
+
+<p align="center"><em>The alarm list, ordered by severity, with its acknowledge button.</em></p>
+
 ## ✨ Features
 
 The detailed specification of the design (eleven subsystems, from the host computer to the tool head) is a separate document; each line below opens its section:
@@ -297,7 +319,7 @@ HYDRA-UMC/
 ├── hardware/                        the two board designs; no schematic yet
 ├── tests/                           Host tests: C logic of the bootloaders and the relay (stubs/ stands in for the HAL, image_header_vectors.h holds the reference vectors) and Python tests of the tools
 ├── os/                              OS image of the host (CM5 pilot bench today, Jetson image to be defined) - base OS choice, systemd units, first-boot provisioning
-├── images/                          README banner + icon + splashscreen (SVG)
+├── images/                          Banner, screenshots, icon, splash
 ├── tools/                           project tools and CI checks
 ├── firmware_base/                   The files that are the same in the three STM32 bootloaders, kept equal to their copies by tools/sync_firmware_base.py
 ├── .github/                         CI workflow and issue templates

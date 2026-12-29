@@ -257,24 +257,24 @@
         {
           "name": "images/",
           "desc": {
-            "en": "README banner + icon + splashscreen (SVG)",
-            "es": "Banner del README + icono + splashscreen",
-            "de": "README-Banner + Icon + Splashscreen (SVG)",
-            "fr": "Bannière du README + icône + écran de",
-            "it": "Banner del README + icona + splashscreen",
-            "ja": "README バナー + アイコン + スプ",
-            "zh": "README 横幅 + 图标 + 启动画面",
-            "pt": "Banner do README + ícone + ecrã de arranque"
+            "en": "Banner, screenshots, icon, splash",
+            "es": "Banner, capturas, icono, splash",
+            "de": "Banner, Screenshots, Icon, Splash",
+            "fr": "Bannière, captures, icône, splash",
+            "it": "Banner, schermate, icona, splash",
+            "ja": "バナー、画像、アイコン、起動画面",
+            "zh": "横幅、截图、图标、启动画面",
+            "pt": "Banner, capturas, ícone, arranque"
           },
           "tree_desc": {
-            "en": "README banner + icon + splashscreen (SVG)",
-            "es": "Banner del README + icono + splashscreen (SVG)",
-            "de": "README-Banner + Icon + Splashscreen (SVG)",
-            "fr": "Bannière du README + icône + écran de démarrage (SVG)",
-            "it": "Banner del README + icona + splashscreen (SVG)",
-            "ja": "README バナー + アイコン + スプラッシュスクリーン（SVG）",
-            "zh": "README 横幅 + 图标 + 启动画面（SVG）",
-            "pt": "Banner do README + ícone + ecrã de arranque (SVG)"
+            "en": "Banner, screenshots, icon, splash",
+            "es": "Banner, capturas, icono, splash",
+            "de": "Banner, Screenshots, Icon, Splash",
+            "fr": "Bannière, captures, icône, splash",
+            "it": "Banner, schermate, icona, splash",
+            "ja": "バナー、画像、アイコン、起動画面",
+            "zh": "横幅、截图、图标、启动画面",
+            "pt": "Banner, capturas, ícone, arranque"
           }
         },
         {

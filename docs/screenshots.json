@@ -1,0 +1,73 @@
+{
+  "screens": [
+    {
+      "file": "ui_alarm_dashboard_en.png",
+      "alt": {
+        "en": "Dashboard with an active alarm",
+        "es": "Panel principal con una alarma activa",
+        "fr": "Tableau de bord avec une alarme active",
+        "it": "Cruscotto con un allarme attivo",
+        "de": "Übersicht mit aktivem Alarm",
+        "zh": "有活动报警的主面板",
+        "ja": "アラーム発生中のダッシュボード",
+        "pt": "Painel principal com um alarme ativo"
+      },
+      "caption": {
+        "en": "The dashboard of the on-board interface in the alarm scene: mode, stack bus, safety zones and the STOP button that is always on screen.",
+        "es": "El panel de la interfaz de la placa en la escena de alarma: modo, bus de la pila, zonas de seguridad y el botón STOP siempre visible.",
+        "fr": "Le tableau de bord de l'interface embarquée dans la scène d'alarme : mode, bus de la pile, zones de sécurité et le bouton STOP toujours affiché.",
+        "it": "Il cruscotto dell'interfaccia di bordo nella scena di allarme: modo, bus dello stack, zone di sicurezza e il pulsante STOP sempre visibile.",
+        "de": "Die Übersicht der Bedienoberfläche in der Alarmszene: Modus, Stack-Bus, Sicherheitszonen und die stets sichtbare STOP-Taste.",
+        "zh": "板载界面在报警场景下的主面板：模式、堆叠总线、安全区域，以及始终显示的 STOP 按钮。",
+        "ja": "アラーム場面の基板上インターフェースのダッシュボード。モード、スタックバス、安全ゾーン、常に表示される STOP ボタン。",
+        "pt": "O painel da interface da placa no cenário de alarme: modo, bus da pilha, zonas de segurança e o botão STOP sempre visível."
+      }
+    },
+    {
+      "file": "ui_normal_control_en.png",
+      "alt": {
+        "en": "Control screen",
+        "es": "Pantalla de control",
+        "fr": "Écran de commande",
+        "it": "Schermata di controllo",
+        "de": "Steuerungsbildschirm",
+        "zh": "控制界面",
+        "ja": "操作画面",
+        "pt": "Ecrã de controlo"
+      },
+      "caption": {
+        "en": "The control screen with jog armed: axis buttons, the countdown of the arming and the hold-to-release stop.",
+        "es": "La pantalla de control con el movimiento manual armado: botones de ejes, la cuenta atrás del armado y la liberación de parada manteniendo pulsado.",
+        "fr": "L'écran de commande avec le déplacement manuel armé : boutons d'axes, compte à rebours de l'armement et libération de l'arrêt par appui maintenu.",
+        "it": "La schermata di controllo con il movimento manuale armato: pulsanti degli assi, conto alla rovescia dell'armamento e rilascio dell'arresto tenendo premuto.",
+        "de": "Der Steuerungsbildschirm mit scharfgeschaltetem Tippbetrieb: Achstasten, Countdown der Freigabe und Aufheben des Stopps durch Gedrückthalten.",
+        "zh": "手动点动已启用的控制界面：轴按钮、启用倒计时，以及长按解除停止。",
+        "ja": "ジョグを有効にした操作画面。軸ボタン、有効時間のカウントダウン、長押しによる停止解除。",
+        "pt": "O ecrã de controlo com o movimento manual armado: botões dos eixos, contagem decrescente do armamento e libertação da paragem mantendo premido."
+      }
+    },
+    {
+      "file": "ui_alarm_alarms_en.png",
+      "alt": {
+        "en": "Alarm list",
+        "es": "Lista de alarmas",
+        "fr": "Liste des alarmes",
+        "it": "Elenco degli allarmi",
+        "de": "Alarmliste",
+        "zh": "报警列表",
+        "ja": "アラーム一覧",
+        "pt": "Lista de alarmes"
+      },
+      "caption": {
+        "en": "The alarm list, ordered by severity, with its acknowledge button.",
+        "es": "La lista de alarmas, ordenada por gravedad, con su botón de reconocimiento.",
+        "fr": "La liste des alarmes, triée par gravité, avec son bouton d'acquittement.",
+        "it": "L'elenco degli allarmi, ordinato per gravità, con il pulsante di riconoscimento.",
+        "de": "Die nach Schwere geordnete Alarmliste mit der Quittiertaste.",
+        "zh": "按严重程度排序的报警列表及其确认按钮。",
+        "ja": "重大度順に並んだアラーム一覧と確認ボタン。",
+        "pt": "A lista de alarmes, ordenada por gravidade, com o botão de confirmação."
+      }
+    }
+  ]
+}
