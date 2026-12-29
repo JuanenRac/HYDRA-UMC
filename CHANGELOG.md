@@ -4,6 +4,10 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- Screenshots of the on-board interface in the README, in the eight languages, drawn by the PC reference renderer with sample data.
+
 - README (eight languages): the safety box says motion commands have moved real machines only on a 3D printer and a pick and place machine, and that no stop is a safety function.
 - A stray control character that broke how a document is shown has been removed.
 

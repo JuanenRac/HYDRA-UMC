@@ -132,6 +132,28 @@ flowchart LR
 
 </details>
 
+## 🖼️ 屏幕截图
+
+由 PC 上的参考渲染器（`tools/ui_render.py`）使用示例数据绘制的板载界面画面：并非固件的输出，也不是显示屏的照片。
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_dashboard_en.png" alt="有活动报警的主面板" width="100%">
+</p>
+
+<p align="center"><em>板载界面在报警场景下的主面板：模式、堆叠总线、安全区域，以及始终显示的 STOP 按钮。</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_normal_control_en.png" alt="控制界面" width="100%">
+</p>
+
+<p align="center"><em>手动点动已启用的控制界面：轴按钮、启用倒计时，以及长按解除停止。</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_alarms_en.png" alt="报警列表" width="100%">
+</p>
+
+<p align="center"><em>按严重程度排序的报警列表及其确认按钮。</em></p>
+
 ## ✨ 功能
 
 设计的详细规格（从主机到工具头共十一个子系统）是一份单独的文档；下面每一行都会打开对应的章节：
@@ -254,7 +276,7 @@ HYDRA-UMC/
 ├── hardware/                        两个电路板设计；尚无原理图
 ├── tests/                           主机测试: 引导程序与中继的 C 逻辑 (stubs/ 代替 HAL,image_header_vectors.h 存放参考向量) 以及工具的 Python 测试
 ├── os/                              主机操作系统镜像（目前为 CM5 试验台，Jetson 镜像待定）—— 基础系统选型、systemd 单元、首次启动配置
-├── images/                          README 横幅 + 图标 + 启动画面（SVG）
+├── images/                          横幅、截图、图标、启动画面
 ├── tools/                           项目工具和 CI 检查
 ├── firmware_base/                   三个 STM32 引导程序中相同的文件，由 tools/sync_firmware_base.py 保持与各自副本一致
 ├── .github/                         CI 工作流和 Issue 模板

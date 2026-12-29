@@ -132,6 +132,28 @@ flowchart LR
 
 </details>
 
+## 🖼️ スクリーンショット
+
+PC 上の参照レンダラー（`tools/ui_render.py`）がサンプルデータで描いた基板上インターフェースの画面です。ファームウェアの出力でもディスプレイの写真でもありません。
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_dashboard_en.png" alt="アラーム発生中のダッシュボード" width="100%">
+</p>
+
+<p align="center"><em>アラーム場面の基板上インターフェースのダッシュボード。モード、スタックバス、安全ゾーン、常に表示される STOP ボタン。</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_normal_control_en.png" alt="操作画面" width="100%">
+</p>
+
+<p align="center"><em>ジョグを有効にした操作画面。軸ボタン、有効時間のカウントダウン、長押しによる停止解除。</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_alarms_en.png" alt="アラーム一覧" width="100%">
+</p>
+
+<p align="center"><em>重大度順に並んだアラーム一覧と確認ボタン。</em></p>
+
 ## ✨ 機能
 
 設計の詳細な仕様（ホストコンピューターからツールヘッドまでの 11 のサブシステム）は別のドキュメントになっています。以下の各行がその節を開きます：
@@ -254,7 +276,7 @@ HYDRA-UMC/
 ├── hardware/                        2 つの基板設計。回路図はまだありません
 ├── tests/                           ホストテスト: ブートローダーとリレーの C ロジック (stubs/ が HAL の代わり、image_header_vectors.h が基準ベクタ) とツールの Python テスト
 ├── os/                              ホストの OS イメージ（現在は CM5 試験用ベンチ、Jetson 用イメージは未定）— ベース OS の選定、systemd ユニット、初回起動時のプロビジョニング
-├── images/                          README バナー + アイコン + スプラッシュスクリーン（SVG）
+├── images/                          バナー、画像、アイコン、起動画面
 ├── tools/                           プロジェクトのツールと CI の検査
 ├── firmware_base/                   3つの STM32 ブートローダーで同一のファイル。tools/sync_firmware_base.py がコピーとの一致を保つ
 ├── .github/                         CI ワークフローと Issue テンプレート

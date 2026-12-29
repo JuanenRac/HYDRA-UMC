@@ -132,6 +132,28 @@ flowchart LR
 
 </details>
 
+## 🖼️ Schermate
+
+Schermate dell'interfaccia di bordo disegnate sul PC dal renderer di riferimento (`tools/ui_render.py`) con dati di esempio: non sono l'uscita del firmware né la foto di un display.
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_dashboard_en.png" alt="Cruscotto con un allarme attivo" width="100%">
+</p>
+
+<p align="center"><em>Il cruscotto dell'interfaccia di bordo nella scena di allarme: modo, bus dello stack, zone di sicurezza e il pulsante STOP sempre visibile.</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_normal_control_en.png" alt="Schermata di controllo" width="100%">
+</p>
+
+<p align="center"><em>La schermata di controllo con il movimento manuale armato: pulsanti degli assi, conto alla rovescia dell'armamento e rilascio dell'arresto tenendo premuto.</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_alarms_en.png" alt="Elenco degli allarmi" width="100%">
+</p>
+
+<p align="center"><em>L'elenco degli allarmi, ordinato per gravità, con il pulsante di riconoscimento.</em></p>
+
 ## ✨ Funzionalità
 
 La specifica dettagliata del progetto (undici sottosistemi, dal computer host alla testa utensile) è un documento a parte; ogni riga qui sotto apre la sua sezione:
@@ -299,7 +321,7 @@ HYDRA-UMC/
 ├── hardware/                        i due progetti di scheda; ancora senza schema
 ├── tests/                           Test sul computer: la logica C dei bootloader e del relay (stubs/ sostituisce l'HAL, image_header_vectors.h contiene i vettori di riferimento) e i test Python degli strumenti
 ├── os/                              Immagine SO dell'host (banco pilota CM5 oggi, immagine del Jetson da definire) - scelta SO base, unit systemd, provisioning al primo avvio
-├── images/                          Banner del README + icona + splashscreen (SVG)
+├── images/                          Banner, schermate, icona, splash
 ├── tools/                           strumenti del progetto e controlli della CI
 ├── firmware_base/                   I file uguali nei tre bootloader STM32, che tools/sync_firmware_base.py mantiene uguali alle loro copie
 ├── .github/                         workflow di CI e modelli di segnalazione

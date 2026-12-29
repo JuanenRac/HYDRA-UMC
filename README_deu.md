@@ -132,6 +132,28 @@ flowchart LR
 
 </details>
 
+## 🖼️ Screenshots
+
+Bildschirme der Bedienoberfläche, am PC vom Referenz-Renderer (`tools/ui_render.py`) mit Beispieldaten gezeichnet: weder die Ausgabe der Firmware noch das Foto eines Displays.
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_dashboard_en.png" alt="Übersicht mit aktivem Alarm" width="100%">
+</p>
+
+<p align="center"><em>Die Übersicht der Bedienoberfläche in der Alarmszene: Modus, Stack-Bus, Sicherheitszonen und die stets sichtbare STOP-Taste.</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_normal_control_en.png" alt="Steuerungsbildschirm" width="100%">
+</p>
+
+<p align="center"><em>Der Steuerungsbildschirm mit scharfgeschaltetem Tippbetrieb: Achstasten, Countdown der Freigabe und Aufheben des Stopps durch Gedrückthalten.</em></p>
+
+<p align="center">
+  <img src="images/screenshots/ui_alarm_alarms_en.png" alt="Alarmliste" width="100%">
+</p>
+
+<p align="center"><em>Die nach Schwere geordnete Alarmliste mit der Quittiertaste.</em></p>
+
 ## ✨ Funktionen
 
 Die ausführliche Spezifikation des Entwurfs (elf Subsysteme, vom Host-Rechner bis zum Werkzeugkopf) ist ein eigenes Dokument; jede Zeile unten öffnet ihren Abschnitt:
@@ -306,7 +328,7 @@ HYDRA-UMC/
 ├── hardware/                        die beiden Platinenentwürfe; noch kein Schaltplan
 ├── tests/                           Host-Tests: die C-Logik der Bootloader und des Relays (stubs/ ersetzt das HAL, image_header_vectors.h enthält die Referenzvektoren) und Python-Tests der Werkzeuge
 ├── os/                              OS-Image des Hosts (heute CM5-Pilotprüfstand, Jetson-Image noch zu definieren) - Basis-Betriebssystemwahl, systemd-Units, Erstinbetriebnahme-Provisionierung
-├── images/                          README-Banner + Icon + Splashscreen (SVG)
+├── images/                          Banner, Screenshots, Icon, Splash
 ├── tools/                           Projektwerkzeuge und CI-Prüfungen
 ├── firmware_base/                   Die Dateien, die in den drei STM32-Bootloadern gleich sind; tools/sync_firmware_base.py hält ihre Kopien identisch
 ├── .github/                         CI-Workflow und Issue-Vorlagen
