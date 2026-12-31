@@ -4,6 +4,10 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- The README files in the eight languages state the current number of automated tests, 1781.
+
 - The note above the screenshots of the README is now data of `docs/screenshots.json`, so regenerating the README keeps it.
 ### Added
 
