@@ -4,6 +4,8 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+## [0.3.8] - Screenshots of the on-board interface and safety box
+
 ### Changed
 
 - The README files in the eight languages state the current number of automated tests, 1781.
