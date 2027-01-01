@@ -205,7 +205,7 @@ static void vIpcServerTask(void *pvParameters)
 #elif HYDRA_OWNER_FDCAN1 != HYDRA_OWNER_CM4
 /* H757 without the mailbox server: FDCAN1, the host SPI and I2C4 are the CM7's, so this core configures none of their pins. The task only keeps
  * the count the blink task watches. */
-#if HYDRA_SPI_APP
+#if defined(HYDRA_SPI_APP) && HYDRA_SPI_APP
 #error "on this platform the CM4 does not own SPI1: build it without HYDRA_SPI_APP"
 #endif
 static void vStackATask(void *pvParameters)
