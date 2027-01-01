@@ -39,6 +39,8 @@ IWDG_HandleTypeDef hiwdg;
 
 static uint8_t *flash_mem;
 static uintptr_t bad_word;   /* address of the flash word that cannot be read; 0 = none */
+static uintptr_t flaky_word; /* a flash word that reads `flaky_good_reads` times and then no more; 0 = none */
+static unsigned flaky_good_reads;
 
 static void page_access(int protection)
 {
@@ -64,6 +66,10 @@ void FlashEccHook_Leave(void) { page_access(PROT_NONE); }
 uint8_t FlashEccHook_TookError(const void *address, uint32_t length)
 {
     const uintptr_t from = (uintptr_t)address;
+    if (flaky_word && from < flaky_word + WORD_BYTES && flaky_word < from + length) {
+        if (flaky_good_reads == 0u) return 1;
+        flaky_good_reads--;
+    }
     return bad_word && from < bad_word + WORD_BYTES && bad_word < from + length;
 }
 
@@ -123,6 +129,25 @@ static void write_records(uint32_t count)
         const FirmwareMetadata_t meta = state(i);
         CHECK(Metadata_EraseAndWrite(&meta) == 1, "a record is written");
     }
+}
+
+static void test_a_record_that_stops_reading_after_it_was_found_gives_nothing(void)
+{
+    printf("  a record that reads when it is searched for and not when it is copied\n");
+    int refused = 0;
+    for (unsigned good = 0; good < 4u; good++) {
+        reset_world();
+        write_records(1);
+        FirmwareMetadata_t meta;
+        memset(&meta, 0x5A, sizeof(meta));
+        flaky_word = (uintptr_t)METADATA_ADDR;
+        flaky_good_reads = good;
+        const uint8_t read = Metadata_Read(&meta);
+        flaky_word = 0;
+        CHECK(read ? meta.version_patch == 1u : (meta.magic == 0u && meta.version_patch == 0u), "the whole record or nothing");
+        if (!read && good > 0u) refused = 1;
+    }
+    CHECK(refused == 1, "a record lost between the search and the copy is not used");
 }
 
 static void test_a_cut_record_falls_back_and_the_log_goes_on(void)

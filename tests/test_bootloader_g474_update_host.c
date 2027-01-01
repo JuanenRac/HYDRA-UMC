@@ -43,6 +43,7 @@ static const uint8_t DEV_PUBLIC[32] = {
     0x9E, 0x35, 0xBB, 0x61, 0x80, 0x60, 0x9A, 0x83, 0x8F, 0x6D, 0x44, 0xBA, 0xCF, 0xAF, 0x80, 0xB2
 };
 
+#define FLASH_ECC_TEST_HOOKS /* flash_ecc.h: this test says which word cannot be read */
 #include "stm32g4xx_hal.h"
 #include "tweetnacl.h"
 
@@ -115,6 +116,23 @@ HAL_StatusTypeDef HAL_FDCAN_GetRxMessage(FDCAN_HandleTypeDef *h, uint32_t fifo, 
 
 static uint8_t *flash_mem;
 static int is_unlocked;
+static int program_fails; /* every program call is refused while set */
+
+/* The ECC hooks of flash_ecc.h: one address reads `flaky_good_reads` times and then no more; 0 = none. */
+static uintptr_t flaky_word;
+static unsigned flaky_good_reads;
+
+void FlashEccHook_Enter(void) {}
+void FlashEccHook_Leave(void) {}
+
+uint8_t FlashEccHook_TookError(const void *address, uint32_t length)
+{
+    const uintptr_t from = (uintptr_t)address;
+    if (!flaky_word || from >= flaky_word + 8u || flaky_word >= from + length) return 0;
+    if (flaky_good_reads == 0u) return 1;
+    flaky_good_reads--;
+    return 0;
+}
 
 HAL_StatusTypeDef HAL_FLASH_Unlock(void) { is_unlocked = 1; return HAL_OK; }
 HAL_StatusTypeDef HAL_FLASH_Lock(void) { is_unlocked = 0; return HAL_OK; }
@@ -131,7 +149,7 @@ HAL_StatusTypeDef HAL_FLASHEx_Erase(FLASH_EraseInitTypeDef *init, uint32_t *page
 
 HAL_StatusTypeDef HAL_FLASH_Program(uint32_t type, uint32_t address, uint64_t data)
 {
-    if (!is_unlocked || type != FLASH_TYPEPROGRAM_DOUBLEWORD) return HAL_ERROR;
+    if (program_fails || !is_unlocked || type != FLASH_TYPEPROGRAM_DOUBLEWORD) return HAL_ERROR;
     if ((address & 7UL) != 0 || address < FLASH_BASE_ADDR || address + 8 > FLASH_BASE_ADDR + FLASH_TOTAL) return HAL_ERROR;
     uint8_t *cell = flash_mem + (address - FLASH_BASE_ADDR);
     for (int i = 0; i < 8; i++) {
@@ -456,6 +474,45 @@ static void test_an_unfinished_copy_still_counts_as_the_installed_version(void)
         }
         free_update(&u);
     }
+}
+
+static void test_a_pending_copy_that_cannot_be_given_up_refuses_the_update(void)
+{
+    printf("  a pending copy that cannot be given up refuses the new update\n");
+    reset_world();
+    install(0, 2, 2);
+    MetaRecord_t record;
+    memcpy(&record, flash_mem + (METADATA_ADDR - FLASH_BASE_ADDR), sizeof(record));
+    record.meta.state = META_STATE_COPY_PENDING;
+    record.crc = meta_record_crc(&record);
+    memcpy(flash_mem + (METADATA_ADDR - FLASH_BASE_ADDR), &record, sizeof(record));
+    ImageVersion_t newer = {0, 2, 3};
+    Update u = make_update(newer, 5, 512);
+    program_fails = 1;
+    start(&u);
+    program_fails = 0;
+    FirmwareMetadata_t meta;
+    CHECK(!update_in_progress && Metadata_Read(&meta) && meta.state == META_STATE_COPY_PENDING, "the update is not started and the copy is still owed");
+    free_update(&u);
+}
+
+static void test_a_record_lost_between_the_search_and_the_copy_is_not_used(void)
+{
+    printf("  a record that reads when it is searched for and not when it is copied\n");
+    int refused = 0;
+    for (unsigned good = 0; good < 4u; good++) {
+        reset_world();
+        install(0, 2, 2);
+        FirmwareMetadata_t meta;
+        memset(&meta, 0x5A, sizeof(meta));
+        flaky_word = (uintptr_t)METADATA_ADDR;
+        flaky_good_reads = good;
+        const uint8_t read = Metadata_Read(&meta);
+        flaky_word = 0;
+        CHECK(read ? meta.state == META_STATE_APP_VALID : meta.magic == 0u, "the whole record or nothing");
+        if (!read && good > 0u) refused = 1;
+    }
+    CHECK(refused == 1, "a record lost between the search and the copy is not used");
 }
 
 static uint32_t make_table(uint8_t out[100], uint8_t count, const uint8_t *key0, uint8_t flags0, const uint8_t *key1, uint8_t flags1)
@@ -1143,6 +1200,8 @@ int main(void)
     test_a_refused_start_in_the_middle_of_an_update_changes_nothing();
     test_an_unfinished_copy_still_counts_as_the_installed_version();
     test_no_page_is_written_past_the_staging_area();
+    test_a_pending_copy_that_cannot_be_given_up_refuses_the_update();
+    test_a_record_lost_between_the_search_and_the_copy_is_not_used();
     test_the_reference_image_installs_over_the_installed_version();
     test_the_session_nonce_is_asked_for_and_changes();
     test_a_replayed_old_image_cannot_claim_a_higher_version();

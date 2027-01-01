@@ -31,6 +31,7 @@ Checked with host tests and simulators only: nothing here has run on a board, an
 - The READMEs and the project manifest state the real evidence level: tried on a bench with Nucleo/G474 boards, with no board of this design populated.
 - The version answer carries the patch number: the bootloader version frame is 5 bytes, `GET /version` returns `firmware_patch` and `POST /flash` requires `version_patch`.
 - The read-back of the CM4 over SPI takes the offset in the request and ends with a frame of its own (length and CRC32).
+- Host tests for the flash records that cannot be read again and for a pending copy that cannot be given up.
 
 ## [0.3.8] - Screenshots of the on-board interface and safety box
 
