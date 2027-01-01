@@ -191,6 +191,7 @@ static ucontext_t main_context, test_context;
 
 static void run_all(void)
 {
+    test_a_record_that_stops_reading_after_it_was_found_gives_nothing();
     test_a_cut_record_falls_back_and_the_log_goes_on();
 #if HYDRA_META_AB
     test_a_cut_erase_of_the_other_sector();
