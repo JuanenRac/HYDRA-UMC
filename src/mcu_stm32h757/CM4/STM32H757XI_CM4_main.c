@@ -59,7 +59,7 @@
 #include "task.h"
 #include "stm32h7xx_hal.h"
 #include "../Common/flash_wait.h"
-#include "platform_profile.h" /* which core owns FDCAN1: without it the guard of the STACK A task reads as false */
+#include "../Common/platform_profile.h" /* which core owns FDCAN1: without it the guard of the STACK A task reads as false */
 #include "KinematicBrainCan.h"
 #include "SpiApp.h"          /* the SPI service for the CM5 (off by default: HYDRA_SPI_APP) */
 #include "IpcServer.h"       /* the server of the mailbox for the gateway of the CM7 (off by default: HYDRA_CM4_MAILBOX_SERVER) */
