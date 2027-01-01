@@ -8,7 +8,7 @@ The SPI master clocks and the slave warns: the bootloader polls the READY line, 
 
 ## Switch
 
-`HYDRA_BOOT_SPI_MASTER` in the firmware build, `BootConfig.spi_master_enabled` in the model. **Off by default**: with it off the bootloader does not touch the SPI link and the update goes on over CAN as before. The mode adds a way to receive an image; it never removes one.
+`HYDRA_BOOT_SPI_MASTER` in the firmware build, `BootConfig.spi_master_enabled` in the model. **On by default in the firmware of the H757 profile** (the CM7 owns the host link there), off on the H745 and in the model; `-DHYDRA_BOOT_SPI_MASTER=0` turns it off: with it off the bootloader does not touch the SPI link and the update goes on as without the mode. Nothing here has run on a board, and the service on the host does not exist yet. The mode adds a way to receive an image; it never removes one.
 
 ## Two transactions per exchange
 
@@ -53,6 +53,10 @@ The checks of step 2 only refuse earlier; none of them replaces step 5, and a si
 ## What the tests pin down
 
 A changed byte anywhere (header, image, signature) leaves nothing valid; another key, another hardware, another link address, a stack outside RAM, an equal or older version without a token, and a token for another pair, another nonce or another key are all refused; a damaged page is asked again and one that stays damaged ends the attempt; a READY line that never rises or drops halfway is a timeout; an answer for another request is never believed; an image shorter than offered fails; a second attempt starts from an empty slot; and a fuzz of the link (fixed seed) never leaves an unverified image marked valid.
+
+## The second core
+
+The CM4 has no bus on the H757. With the switch on, the CM7 bootloader makes one attempt for the CM4 before its own, with the same frames and the hardware identifier, link address and installed version of the CM4; the image goes on to the CM4 bootloader, which verifies and installs it. See [H757_CM4_UPDATE_PATH.md](H757_CM4_UPDATE_PATH.md).
 
 ## Phases of the firmware
 

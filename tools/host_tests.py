@@ -88,6 +88,7 @@ def table() -> list[HostTest]:
         HostTest("fdcan1_start", "tests/test_fdcan1_start.c", ("tests/stubs/h7fdcanstart", f"{H7}/CM7", f"{H7}/Common"), defines=("HYDRA_FDCAN1_START=1",),
                  extra_sources=(f"{H7}/CM7/Fdcan1Start.c",)),
         HostTest("spi_boot_master_fsm", "tests/test_spi_boot_master_fsm.c", (f"{H7}/Common", "tests")),
+        HostTest("spi_boot_master_fsm@h745", "tests/test_spi_boot_master_fsm.c", (f"{H7}/Common", "tests"), defines=("HYDRA_DEFAULT_PLATFORM_H757=0",)),
         HostTest("clock_tree@h757", "tests/test_clock_tree.c", (f"{H7}/Common",), defines=("HYDRA_PLATFORM_H757",)),
         HostTest("platform_default@h757_default", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=757",)),
         HostTest("platform_default@h745_switch_off", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=745", "HYDRA_DEFAULT_PLATFORM_H757=0")),
@@ -294,6 +295,14 @@ def table() -> list[HostTest]:
         tests.append(HostTest(f"bootloader_h745_{core}_update", "tests/test_bootloader_h745_update_host.c",
                               ("tests/stubs/h7protocol", f"{H7}/{core}/boot", f"{H7}/Common", f"{H7}/{core}", H7, "tests"), GNU,
                               (f"{H7}/{core}/boot/bootloader_crypto.c",), defines=(f"HYDRA_TEST_{core}",)))
+        if core == "CM4":  # the H757: this core has no bus of its own and answers through the mailbox
+            tests.append(HostTest(f"bootloader_h745_{core}_update@h757", "tests/test_bootloader_h745_update_host.c",
+                                  ("tests/stubs/h7protocol", f"{H7}/{core}/boot", f"{H7}/Common", f"{H7}/{core}", H7, "tests"), GNU,
+                                  (f"{H7}/{core}/boot/bootloader_crypto.c",), defines=(f"HYDRA_TEST_{core}", "HYDRA_PLATFORM_H757")))
+        if core == "CM4":  # the CM7 bootloader feeds the CM4 bootloader through the mailbox, each in its own thread
+            tests.append(HostTest("cm4_relay@h757", "tests/test_cm4_relay_host.c",
+                                  ("tests/stubs/h7protocol", f"{H7}/{core}/boot", f"{H7}/Common", f"{H7}/{core}", H7, "tests"), GNU + ("-pthread",),
+                                  (f"{H7}/{core}/boot/bootloader_crypto.c",), defines=("HYDRA_PLATFORM_H757",)))
         for gate in (0, 1):
             tests.append(HostTest(f"readout_gate@{core}@gate{gate}", "tests/test_readout_gate_h7.c", (f"{H7}/{core}/boot",), defines=(f"HYDRA_READBACK_GATE={gate}",)))
     return tests

@@ -291,6 +291,18 @@ static void test_a_read_back_cut_half_way_starts_again_at_the_beginning(void)
 }
 #endif
 
+#if !defined(HYDRA_TEST_CM7) && HYDRA_OWNER_HOST_SPI != HYDRA_OWNER_CM4
+/* H757: the CM4 has no bus of its own, so an answer must reach the gateway through the mailbox. */
+static void test_an_answer_goes_to_the_gateway_through_the_mailbox(void)
+{
+    printf("  the answers go through the mailbox\n");
+    reset_world();
+    memset((void *)IPC_MAILBOX, 0, sizeof(*IPC_MAILBOX));
+    HandleErrorCounterQuery();
+    CHECK(IPC_MAILBOX->resp.frame_type == OFS_ERROR_COUNTERS_RESPONSE && IPC_MAILBOX->resp.dlc == 2, "the answer is posted for the gateway");
+}
+#endif
+
 int main(void)
 {
     printf("HYDRA-UMC host tests - H745 bootloader update flow\n");
@@ -306,6 +318,9 @@ int main(void)
     test_a_new_start_gives_up_a_pending_copy();
 #if !defined(HYDRA_TEST_CM7)
     test_a_read_back_cut_half_way_starts_again_at_the_beginning();
+#endif
+#if !defined(HYDRA_TEST_CM7) && HYDRA_OWNER_HOST_SPI != HYDRA_OWNER_CM4
+    test_an_answer_goes_to_the_gateway_through_the_mailbox();
 #endif
     if (failures) {
         printf("%d failure(s)\n", failures);

@@ -14,6 +14,9 @@
 // (README.md section 10 already established the link is CM4's own before
 // any of this CAN-OTA design existed).
 //
+// All of the above is the H745 profile (this core owns the host SPI). On the H757 board the CM7 owns the host SPI and FDCAN1 (platform
+// profile), so this core touches no pin of either: it is the backend of the mailbox, as the CM7 bootloader is on the H745.
+//
 // Pin assignments below match docs/PINOUT_STM32H745_KINEMATIC_BRAIN.md
 // sections 1-2 exactly - SPI1 (PA4/5/6/7), HYDRA_DATA_READY (PA3), FDCAN1
 // (PD0/PD1), CAN1_STBY (PG7).
@@ -33,8 +36,13 @@
 #include "spi_frame_crc.h"
 #include "spi_system.h"   // telemetry and probe commands of the SPI link (off by default)
 
+#define CM4_OWNS_HOST_BUSES (HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM4)
+#define CM4_LISTEN_HOLD_MAX_MS 60000u // without a bus: the longest the commands of the gateway can keep the application waiting
+
+#if CM4_OWNS_HOST_BUSES
 SPI_HandleTypeDef   hspi1;
 FDCAN_HandleTypeDef hfdcan1;
+#endif
 IWDG_HandleTypeDef  hiwdg;
 
 // Failures of the HAL set-up calls, one bit each. A bootloader that cannot bring up its link must still be able to start a valid application,
@@ -48,6 +56,7 @@ static void Boot_WatchdogFailed(void) {
     for (;;) { }
 }
 
+#if CM4_OWNS_HOST_BUSES
 // STACK A, seen from the kinematic brain: the windows of all 8 slots (0x600 .. 0x7FF, mask 0x600) and the emergency stop (0x001).
 #define BOOT_STACKA_FILTER_ID   0x600u
 #define BOOT_STACKA_FILTER_MASK 0x600u
@@ -55,12 +64,14 @@ static void Boot_WatchdogFailed(void) {
 
 #define HYDRA_DATA_READY_PORT GPIOA
 #define HYDRA_DATA_READY_PIN  GPIO_PIN_3
+#endif
 
 void SystemClock_Config(void) {
     // HSI64 reset default - TODO once a real dual-core clock tree exists,
     // same placeholder as CM7's own bootloader_main.c.
 }
 
+#if CM4_OWNS_HOST_BUSES
 static void MX_SPI1_Init(void) {
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_SPI1_CLK_ENABLE();
@@ -238,6 +249,58 @@ static uint8_t Spi_AcceptFrame(const uint8_t wire[SPI_FRAME_SIZE], SpiOtaFrame_t
 
 static BootTxSlot_t tx_slot; // 1 while tx_wire holds a reply the CM5 has not clocked out yet
 
+#endif
+// A frame for this core itself; 1 when it is an accepted request to update. The same for the two ways a frame arrives.
+static uint8_t DispatchSelf(SpiOtaFrame_t *in) {
+    if (in->frame_type == OFS_START_UPDATE && in->dlc == 8) {
+        return HandleStartUpdate(in->payload); // 1 only when the request was accepted
+    } else if (in->frame_type == OFS_HMAC_CHUNK && in->dlc == 8) {
+        HandleHmacChunk(in->payload);
+    } else if (in->frame_type == OFS_IMAGE_HEADER && in->dlc == 8) {
+        HandleImageHeaderChunk(in->payload);
+    } else if (in->frame_type == OFS_DOWNGRADE_TOKEN && in->dlc == 8) {
+        HandleDowngradeTokenChunk(in->payload);
+    } else if (in->frame_type == OFS_DOWNGRADE_NONCE_REQUEST && in->dlc == 1) {
+        HandleDowngradeNonceRequest(in->payload, in->dlc);
+    } else if (in->frame_type == OFS_DATA) {
+        HandleData(in->payload, in->dlc);
+    } else if (in->frame_type == OFS_END_UPDATE && in->dlc == 8) {
+        HandleEndUpdate(in->payload);
+    } else if (in->frame_type == OFS_QUERY_VERSION) {
+        HandleVersionQuery((uint8_t)(in->dlc >= 1 && in->payload[0] == 1));
+    } else if (in->frame_type == OFS_QUERY_ERROR_COUNTERS) {
+        HandleErrorCounterQuery();
+    } else if (in->frame_type == OFS_AUTHORIZE_DOWNGRADE && in->dlc == 4) {
+        HandleAuthorizeDowngrade(in->payload);
+    } else if (in->frame_type == OFS_BACKUP_READ_REQUEST) {
+        HandleReadbackStart(in->payload, in->dlc);
+    } else if (in->frame_type == OFS_CONFIRM_HEALTHY) {
+        HandleConfirmHealthy();
+    }
+#if HYDRA_SPI_SYSTEM && CM4_OWNS_HOST_BUSES
+    else if (SpiSys_IsCommand(in->frame_type)) {
+        // The read-only commands of spi_system.h. The bootloader has no emergency stop and no slot scan of its own, so stop, release and probe do nothing here.
+        const SpiSysConfig_t config = SpiSys_ConfigFromBuild();
+        SpiSysSnapshot_t snap = {0};
+        snap.crc_errors = spi_crc_errors;
+        snap.retries = spi_retries;
+        snap.seq_gaps = spi_seq_gaps;
+        snap.can_tx_errors = (uint8_t)(hfdcan1.Instance->ECR & 0xFFu);
+        snap.can_rx_errors = (uint8_t)((hfdcan1.Instance->ECR >> 8) & 0x7Fu);
+        snap.state = SPI_SYS_STATE_BOOTLOADER;
+        snap.link_ok = (boot_hal_fault & BOOT_FAULT_LINK_MASK) == 0;
+        uint8_t reply_type;
+        uint8_t reply[8];
+        uint8_t reply_dlc;
+        if (SpiSys_Handle(&config, &snap, in->frame_type, in->payload, in->dlc, &reply_type, reply, &reply_dlc) == SPI_SYS_ACT_REPLY) {
+            Protocol_StageSelfReply(reply_type, reply, reply_dlc);
+        }
+    }
+#endif
+    return 0;
+}
+
+#if CM4_OWNS_HOST_BUSES
 // Dispatches one received SPI1 frame to the STACK A relay, the CM7 relay,
 // or this core's own protocol handlers, writing any immediate reply into
 // tx_wire (STACKA/CM7 replies come back synchronously from the relay
@@ -263,54 +326,12 @@ static uint8_t DispatchFrame(SpiOtaFrame_t *in, uint8_t tx_wire[SPI_FRAME_SIZE])
         FrameToWire(&out, tx_wire);
         BootTxSlot_Filled(&tx_slot);
     } else { // SPI_TARGET_SELF
-        if (in->frame_type == OFS_START_UPDATE && in->dlc == 8) {
-            return HandleStartUpdate(in->payload); // 1 only when the request was accepted
-        } else if (in->frame_type == OFS_HMAC_CHUNK && in->dlc == 8) {
-            HandleHmacChunk(in->payload);
-        } else if (in->frame_type == OFS_IMAGE_HEADER && in->dlc == 8) {
-            HandleImageHeaderChunk(in->payload);
-        } else if (in->frame_type == OFS_DOWNGRADE_TOKEN && in->dlc == 8) {
-            HandleDowngradeTokenChunk(in->payload);
-        } else if (in->frame_type == OFS_DOWNGRADE_NONCE_REQUEST && in->dlc == 1) {
-            HandleDowngradeNonceRequest(in->payload, in->dlc);
-        } else if (in->frame_type == OFS_DATA) {
-            HandleData(in->payload, in->dlc);
-        } else if (in->frame_type == OFS_END_UPDATE && in->dlc == 8) {
-            HandleEndUpdate(in->payload);
-        } else if (in->frame_type == OFS_QUERY_VERSION) {
-            HandleVersionQuery((uint8_t)(in->dlc >= 1 && in->payload[0] == 1));
-        } else if (in->frame_type == OFS_QUERY_ERROR_COUNTERS) {
-            HandleErrorCounterQuery();
-        } else if (in->frame_type == OFS_AUTHORIZE_DOWNGRADE && in->dlc == 4) {
-            HandleAuthorizeDowngrade(in->payload);
-        } else if (in->frame_type == OFS_BACKUP_READ_REQUEST) {
-            HandleReadbackStart(in->payload, in->dlc);
-        } else if (in->frame_type == OFS_CONFIRM_HEALTHY) {
-            HandleConfirmHealthy();
-        }
-#if HYDRA_SPI_SYSTEM
-        else if (SpiSys_IsCommand(in->frame_type)) {
-            // The read-only commands of spi_system.h. The bootloader has no emergency stop and no slot scan of its own, so stop, release and probe do nothing here.
-            const SpiSysConfig_t config = SpiSys_ConfigFromBuild();
-            SpiSysSnapshot_t snap = {0};
-            snap.crc_errors = spi_crc_errors;
-            snap.retries = spi_retries;
-            snap.seq_gaps = spi_seq_gaps;
-            snap.can_tx_errors = (uint8_t)(hfdcan1.Instance->ECR & 0xFFu);
-            snap.can_rx_errors = (uint8_t)((hfdcan1.Instance->ECR >> 8) & 0x7Fu);
-            snap.state = SPI_SYS_STATE_BOOTLOADER;
-            snap.link_ok = (boot_hal_fault & BOOT_FAULT_LINK_MASK) == 0;
-            uint8_t reply_type;
-            uint8_t reply[8];
-            uint8_t reply_dlc;
-            if (SpiSys_Handle(&config, &snap, in->frame_type, in->payload, in->dlc, &reply_type, reply, &reply_dlc) == SPI_SYS_ACT_REPLY) {
-                Protocol_StageSelfReply(reply_type, reply, reply_dlc);
-            }
-        }
-#endif
+        return DispatchSelf(in);
     }
     return 0;
 }
+
+#endif // CM4_OWNS_HOST_BUSES
 
 static uint32_t last_heartbeat_tick = 0 - 1000;
 
@@ -339,12 +360,18 @@ int main(void) {
     SystemClock_Config();
     __HAL_RCC_HSEM_CLK_ENABLE();
 
+#if CM4_OWNS_HOST_BUSES
     MX_SPI1_Init();
     MX_FDCAN1_Init();
     const uint8_t link_ok = BootLink_CanUpdate(boot_hal_fault); // false: the SPI is not usable, a valid application still starts but no update can come in (a dead stack bus only costs the relay)
 
+#else
+    const uint8_t link_ok = 1; // the mailbox needs no set-up that can fail
+#endif
+
     uint8_t app_valid = ApplicationIsValid();
 
+#if CM4_OWNS_HOST_BUSES
     uint8_t tx_wire[SPI_FRAME_SIZE];
     uint8_t rx_wire[SPI_FRAME_SIZE];
     SpiOtaFrame_t idle_frame = {0};
@@ -353,9 +380,34 @@ int main(void) {
     idle_frame.payload[0] = STATUS_LISTENING;
     FrameToWire(&idle_frame, tx_wire);
 
+#endif
     uint32_t listen_start = HAL_GetTick();
     uint8_t enter_update_mode = 0;
 
+#if !CM4_OWNS_HOST_BUSES
+    // Listening window: wait for the gateway to relay a command. Each command opens the window again, so the CM7 can ask for the version and then
+    // talk to the host before it starts the update (cm4_relay.h); a ceiling keeps a gateway that never stops from holding the application back.
+    const uint32_t first_listen = listen_start;
+    while ((HAL_GetTick() - listen_start) < 600) {
+        HAL_IWDG_Refresh(&hiwdg);
+        IpcMessage cmd;
+        if (Ipc_TakeCommand(&IPC_HAL_OPS, 0, IPC_MAILBOX, &cmd) == IPC_OK) {
+            SpiOtaFrame_t in = {0};
+            in.frame_type = cmd.frame_type;
+            in.dlc = cmd.dlc;
+            memcpy(in.payload, cmd.payload, 8);
+            if (DispatchSelf(&in)) {
+                enter_update_mode = 1;
+                break;
+            }
+            if (HAL_GetTick() - first_listen < CM4_LISTEN_HOLD_MAX_MS) listen_start = HAL_GetTick();
+        }
+        if (HAL_GetTick() - last_heartbeat_tick >= 1000) {
+            last_heartbeat_tick = HAL_GetTick();
+            CAN_SendHeartbeat(STATUS_LISTENING, 0xFF);
+        }
+    }
+#else
     // Listening window: same ~600ms convention as every other bootloader,
     // except here "listening" means actively servicing SPI1 transactions
     // (the CM5 might not even attempt one during this window in normal
@@ -386,6 +438,8 @@ int main(void) {
             BootTxSlot_Filled(&tx_slot);
         }
     }
+
+#endif
 
     // see mcu_stm32g474/boot/bootloader_main.c's own
     // comment for the full design.
@@ -421,6 +475,22 @@ int main(void) {
     uint8_t update_session = 0;   // an accepted update that has not been settled yet (boot_decision.h)
     while (1) {
         HAL_IWDG_Refresh(&hiwdg);
+#if !CM4_OWNS_HOST_BUSES
+        IpcMessage cmd;
+        if (Ipc_TakeCommand(&IPC_HAL_OPS, 0, IPC_MAILBOX, &cmd) == IPC_OK) {
+            SpiOtaFrame_t in = {0};
+            in.frame_type = cmd.frame_type;
+            in.dlc = cmd.dlc;
+            memcpy(in.payload, cmd.payload, 8);
+            (void)DispatchSelf(&in);
+        }
+        SpiOtaFrame_t pending;
+        if (Protocol_TakePendingResponse(&pending) && pending.frame_type == OFS_STATUS && pending.dlc == 1 && pending.payload[0] == STATUS_VERIFY_OK) {
+            HAL_IWDG_Refresh(&hiwdg);
+            HAL_Delay(100); // the answer is already in the mailbox: give the gateway time to read it
+            NVIC_SystemReset();
+        }
+#else
         Ipc_Pump(&IPC_HAL_OPS, 0, IPC_ROLE_GATEWAY);   // finish the handshake of the last frame exchanged with the CM7
         HAL_GPIO_WritePin(HYDRA_DATA_READY_PORT, HYDRA_DATA_READY_PIN, GPIO_PIN_SET);
         if (HAL_SPI_TransmitReceive(&hspi1, tx_wire, rx_wire, SPI_FRAME_SIZE, 20) == HAL_OK) {
@@ -461,6 +531,8 @@ int main(void) {
             }
         }
 
+#endif
+
         if (HAL_GetTick() - last_heartbeat_tick >= 1000) {
             last_heartbeat_tick = HAL_GetTick();
             uint8_t pct = 0xFF;
@@ -481,14 +553,20 @@ int main(void) {
 
         // An update that did not happen gives the board back to its application, when that is still good.
         if (BootDecision_GiveBack(&update_session, update_in_progress, update_failed, HAL_GetTick() - update_last_activity_tick) && ApplicationIsValid()) {
+#if CM4_OWNS_HOST_BUSES
             NVIC_SystemReset();
+#else
+            JumpToApplication(); // a system reset would restart the CM7 too, which would then offer the same image again
+#endif
         }
     }
 }
 
 void HardFault_Handler(void) {
+#if CM4_OWNS_HOST_BUSES // on the H757 the pins of port B belong to the SPI3 of the CM7
     GPIOA->MODER = 0xEBFFFFFF;
     GPIOB->MODER = 0xFFFFFFFF;
+#endif
     while (1) { }
 }
 void MemManage_Handler(void) { while (1) { } }

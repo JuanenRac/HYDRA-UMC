@@ -6,8 +6,8 @@
 // The part of the mode that touches the board: SPI3 as master (SCK PB3, MISO PB4, MOSI PB5, chip select PA15 by software) and the READY line of the host, under the state machine of
 // Common/spi_boot_master_fsm.h (docs/SPI_BOOT_MASTER.md). Every exchange is TWO transactions with the READY line between them: BootSpiMaster_Send clocks the order, the host raises READY when its
 // answer is ready, BootSpiMaster_Ready tells the machine so, and BootSpiMaster_Receive clocks a window of SBM_ANSWER_WINDOW idle bytes in which the answer comes. The numbers are those of
-// config/boot_spi_master.cfg (Common/boot_spi_master_cfg.h). OFF by default: with HYDRA_BOOT_SPI_MASTER 0 (as it ships) BootSpiMaster.c compiles to nothing, no pin is touched and the
-// bootloader is byte for byte what it was. The staging and the verification are the ones of the CAN update (boot_spi_master_glue.h, included by bootloader_protocol.c): the same chain of trust.
+// config/boot_spi_master.cfg (Common/boot_spi_master_cfg.h). On by default on the H757 profile, off on the H745: with HYDRA_BOOT_SPI_MASTER 0 BootSpiMaster.c compiles to nothing, no pin is touched and the
+// bootloader is the one without the mode. The staging and the verification are the ones of the CAN update (boot_spi_master_glue.h, included by bootloader_protocol.c): the same chain of trust.
 // Not run on a board: the physical test of docs/SPI_BOOT_MASTER.md remains.
 // =============================================================================
 #ifndef BOOT_SPI_MASTER_H
@@ -15,9 +15,7 @@
 
 #include <stdint.h>
 
-#ifndef HYDRA_BOOT_SPI_MASTER
-#define HYDRA_BOOT_SPI_MASTER 0
-#endif
+#include "spi_boot_master_fsm.h" // the default of HYDRA_BOOT_SPI_MASTER (on where the CM7 owns the host link)
 
 #if HYDRA_BOOT_SPI_MASTER
 
@@ -38,6 +36,9 @@ int BootSpiMaster_Ready(void *ctx);
 // One whole attempt to receive a signed image (boot_spi_master_glue.h, in bootloader_protocol.c). It returns only when the attempt did not end in an installed image: an accepted image
 // is installed and the chip reset by the same code as over CAN (HandleEndUpdate), so there is nothing to return to. The value is the SbmResult.
 uint8_t BootSpiMaster_Attempt(void);
+
+// The same for the image of the CM4 (H757 only, where this core owns the host link): it is passed on to the CM4 bootloader through the mailbox (Common/cm4_relay.h).
+uint8_t BootSpiMaster_AttemptCm4(void);
 
 #endif // HYDRA_BOOT_SPI_MASTER
 

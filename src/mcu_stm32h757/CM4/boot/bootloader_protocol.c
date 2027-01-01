@@ -27,6 +27,7 @@
 #include "flash_ecc.h"   // flash a power cut left unreadable
 #include "dlc_to_fdcan_data_length.h"
 #include "boot_relay_wait.h" // which frame of a slot answers a relayed frame
+#include "platform_profile.h" // which core owns the host link and the stack bus
 #include "ipc_mailbox.h"
 #include "ipc_hal.h"   // the operations on the mailbox (ipc_link.h) over the hardware semaphores
 
@@ -48,6 +49,12 @@ static void StashResponse(uint8_t frame_type, const uint8_t *data, uint8_t dlc) 
     g_pending_response.dlc = dlc;
     if (dlc > 0) memcpy(g_pending_response.payload, data, dlc > 8 ? 8 : dlc);
     g_pending_response_dirty = 1;
+#if HYDRA_OWNER_HOST_SPI != HYDRA_OWNER_CM4
+    // This core has no bus: the answer goes to the gateway (the CM7) through the mailbox. A heartbeat never waits for the channel.
+    static uint8_t ipc_resp_seq;
+    if (frame_type == OFS_HEARTBEAT) (void)Ipc_PostResponseNow(&IPC_HAL_OPS, 0, IPC_MAILBOX, &ipc_resp_seq, frame_type, data, dlc);
+    else (void)Ipc_PostResponse(&IPC_HAL_OPS, 0, IPC_MAILBOX, &ipc_resp_seq, frame_type, data, dlc);
+#endif
 }
 
 void Protocol_StageSelfReply(uint8_t frame_type, const uint8_t *data, uint8_t dlc) {
@@ -108,7 +115,11 @@ void HandleVersionQuery(uint8_t bootloader_frame_wanted) {
 }
 
 void HandleErrorCounterQuery(void) {
+#if HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM4
     uint32_t ecr = hfdcan1.Instance->ECR;
+#else
+    uint32_t ecr = 0; // the stack bus belongs to the other core
+#endif
     uint8_t tec = (uint8_t)(ecr & 0xFF);
     uint8_t rec = (uint8_t)((ecr >> 8) & 0x7F);
     uint8_t d[2] = {tec, rec};
@@ -190,10 +201,13 @@ void JumpToApplication(void) {
     }
 
     HAL_NVIC_DisableIRQ(FDCAN1_IT0_IRQn);
+#if HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM4
     HAL_FDCAN_DeInit(&hfdcan1);
     HAL_SPI_DeInit(&hspi1);
+    // Without a bus of its own this core set up no clock and no peripheral: these two would reset those the CM7 is using.
     HAL_RCC_DeInit();
     HAL_DeInit();
+#endif
     SysTick->CTRL = 0;
     SysTick->LOAD = 0;
     SysTick->VAL = 0;
@@ -441,6 +455,7 @@ void HandleEndUpdate(uint8_t *data) {
     // completes - see it for the real reset trigger.
 }
 
+#if HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM4 // the relays belong to the gateway core
 // -----------------------------------------------------------------------
 // Relay to a Robot Controller Board (or, via ITS own RELAY_SEND/RELAY_RECV
 // tunnel, to a URTC Tool Head / Advanced Expansion Board one or two hops
@@ -544,3 +559,4 @@ void Relay_ToCM7(const SpiOtaFrame_t *in, SpiOtaFrame_t *out) {
         memcpy(out->payload, answer.payload, 8);
     }
 }
+#endif

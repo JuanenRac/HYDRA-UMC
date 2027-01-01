@@ -269,9 +269,10 @@ class SpiSystemReference(unittest.TestCase):
 
     def test_the_tier_is_decided_before_the_type_so_a_self_type_never_reaches_the_bus(self):
         main = text(H7 / "CM4" / "boot" / "bootloader_main.c")
-        dispatch = main[main.index("static uint8_t DispatchFrame"):]
-        self.assertLess(dispatch.index("SPI_TARGET_STACKA"), dispatch.index("SpiSys_IsCommand"))
-        self.assertLess(dispatch.index("Relay_ToStackA"), dispatch.index("SpiSys_IsCommand"))
+        dispatch = main[main.index("static uint8_t DispatchFrame"):main.index("int main(void)")]
+        self.assertLess(dispatch.index("SPI_TARGET_STACKA"), dispatch.index("DispatchSelf(in)"))
+        self.assertLess(dispatch.index("Relay_ToStackA"), dispatch.index("DispatchSelf(in)"))
+        self.assertNotIn("SpiSys_IsCommand", dispatch)  # the types of the tier self are read only behind that call
 
     def test_the_health_frame_types_do_not_collide_with_the_other_types_of_the_tier_self(self):
         taken = {spi_system.STOP_REQUEST, spi_system.RELEASE_REQUEST, spi_system.TELEMETRY_QUERY, spi_system.TELEMETRY_RESPONSE, spi_system.PROBE_REQUEST,

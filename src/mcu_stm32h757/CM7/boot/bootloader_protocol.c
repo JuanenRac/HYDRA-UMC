@@ -21,7 +21,7 @@
 #include "bootloader_crypto.h"
 #include "bootloader_flash.h"
 #include "bootloader_nor.h"
-#include "BootSpiMaster.h" // the bootloader as SPI master towards the Jetson (HYDRA_BOOT_SPI_MASTER, off as it ships)
+#include "BootSpiMaster.h" // the bootloader as SPI master towards the Jetson (HYDRA_BOOT_SPI_MASTER, on where the CM7 owns the host link)
 #include "update_signature.h"
 #include "update_verify.h"
 #include "readout_gate.h" // read-out protection gate for the read-back (off by default)
@@ -33,7 +33,11 @@
 // Posts one answer for the gateway (the CM4) to relay onward. The post waits up to 100 ms for the answer channel to be free, i.e. for the previous answer to have been read and
 // both halves of its handshake finished; when it is not free the answer is DROPPED rather than blocking indefinitely (the same "best-effort" reasoning as every other tier's own send
 // helpers), and the frame is not touched. Single-producer/single-consumer: this core is the only writer of .resp. Every core releases only the semaphore it took itself (ipc_link.h).
+// On the H757 this core owns the host link: it is the gateway of the mailbox, the CM4 posts the answers and nobody waits for one from here.
+#define CM7_OWNS_HOST_LINK (HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM7)
+#if !CM7_OWNS_HOST_LINK
 static uint8_t ipc_resp_seq;
+#endif
 #if HYDRA_BOOT_SPI_MASTER
 static uint8_t bsm_quiet; // set while an attempt of the SPI master mode runs: its answers are not for the CM4 to relay
 #endif
@@ -41,7 +45,13 @@ static void IPC_SendResponse(uint8_t frame_type, const uint8_t *data, uint8_t dl
 #if HYDRA_BOOT_SPI_MASTER
     if (bsm_quiet) return;
 #endif
+#if CM7_OWNS_HOST_LINK
+    (void)frame_type;
+    (void)data;
+    (void)dlc;
+#else
     (void)Ipc_PostResponse(&IPC_HAL_OPS, 0, IPC_MAILBOX, &ipc_resp_seq, frame_type, data, dlc);
+#endif
 }
 
 void CAN_SendStatus(uint8_t status) {
@@ -63,8 +73,13 @@ static void CAN_SendPageAck(uint32_t page_index) {
 }
 
 void CAN_SendHeartbeat(uint8_t status, uint8_t progress_percent) {
+#if CM7_OWNS_HOST_LINK
+    (void)status;
+    (void)progress_percent;
+#else
     uint8_t d[2] = {status, progress_percent};
     (void)Ipc_PostResponseNow(&IPC_HAL_OPS, 0, IPC_MAILBOX, &ipc_resp_seq, OFS_HEARTBEAT, d, 2); // best-effort, never blocks - same as every other tier's own heartbeat sender
+#endif
 }
 
 // The relay through the CM4 takes one answer for one request, so a query with payload byte 0 = 1 gets only OFS_BOOTLOADER_VERSION.

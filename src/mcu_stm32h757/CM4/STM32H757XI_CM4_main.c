@@ -59,6 +59,7 @@
 #include "task.h"
 #include "stm32h7xx_hal.h"
 #include "../Common/flash_wait.h"
+#include "../Common/platform_profile.h" /* which core owns FDCAN1: without it the guard of the STACK A task reads as false */
 #include "KinematicBrainCan.h"
 #include "SpiApp.h"          /* the SPI service for the CM5 (off by default: HYDRA_SPI_APP) */
 #include "IpcServer.h"       /* the server of the mailbox for the gateway of the CM7 (off by default: HYDRA_CM4_MAILBOX_SERVER) */
@@ -198,6 +199,20 @@ static void vIpcServerTask(void *pvParameters)
   IpcServerCm4_Start();
   for (;;) {
     IpcServerCm4_Step();
+    stacka_task_alive++;
+    vTaskDelay(pdMS_TO_TICKS(1));
+  }
+}
+#elif HYDRA_OWNER_FDCAN1 != HYDRA_OWNER_CM4
+/* H757 without the mailbox server: FDCAN1, the host SPI and I2C4 are the CM7's, so this core configures none of their pins. The task only keeps
+ * the count the blink task watches. */
+#if defined(HYDRA_SPI_APP) && HYDRA_SPI_APP
+#error "on this platform the CM4 does not own SPI1: build it without HYDRA_SPI_APP"
+#endif
+static void vStackATask(void *pvParameters)
+{
+  (void)pvParameters;
+  for (;;) {
     stacka_task_alive++;
     vTaskDelay(pdMS_TO_TICKS(1));
   }

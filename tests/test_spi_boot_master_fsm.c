@@ -220,11 +220,11 @@ int main(void)
     World w;
     SbmConfig cfg;
 
-    /* the switch is off by default: not a single callback is called */
-    CHECK(HYDRA_BOOT_SPI_MASTER == 0, "the build switch is off by default");
+    /* the switch is on by default only where the CM7 owns the host link; with it off not a single callback is called */
+    CHECK(HYDRA_BOOT_SPI_MASTER == (HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM7), "the default of the build switch follows the owner of the host link");
     world_init(&w, SBM_SESSION_SIZE);
     config_init(&cfg);
-    cfg.enabled = HYDRA_BOOT_SPI_MASTER;
+    cfg.enabled = 0;
     CHECK(Sbm_Receive(&session, &cfg, &OPS, &w) == SBM_RESULT_DISABLED, "off: disabled");
     CHECK(session.why == SBM_WHY_SWITCH_OFF, "off: the reason");
     CHECK(w.transfers == 0 && w.receives == 0 && w.begin_calls == 0 && w.ready_calls == 0 && w.nonce_calls == 0 && w.invalidated == 0 && w.verify_calls == 0 && w.marked_valid == 0, "off: no callback is called");

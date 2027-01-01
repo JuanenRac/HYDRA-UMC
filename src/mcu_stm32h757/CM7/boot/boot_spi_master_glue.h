@@ -137,6 +137,24 @@ uint8_t BootSpiMaster_Attempt(void) {
     return (uint8_t)result;
 }
 
+#if HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM7
+#include "cm4_relay.h"
+
+// The same attempt for the CM4, which has no bus: its image goes on to its bootloader through the mailbox (cm4_relay.h). An accepted image resets the chip from the CM4's side.
+uint8_t BootSpiMaster_AttemptCm4(void) {
+    static Cm4Relay relay;
+    relay.ipc = &IPC_HAL_OPS;
+    relay.mailbox = IPC_MAILBOX;
+    relay.link = &BSM_OPS;
+    const SbmResult result = Cm4r_Attempt(&relay, &g_bsm_session, HYDRA_BOOT_SPI_MASTER, BootSpiMaster_Cfg()->ready_timeout_polls);
+    if (result == SBM_RESULT_ACCEPTED) {
+        const uint32_t since = HAL_GetTick();
+        while (HAL_GetTick() - since < 1000u) HAL_IWDG_Refresh(&hiwdg); // the CM4 resets the chip: do not start another exchange in the middle of it
+    }
+    return (uint8_t)result;
+}
+#endif
+
 #endif // HYDRA_BOOT_SPI_MASTER
 
 #endif // BOOT_SPI_MASTER_GLUE_H

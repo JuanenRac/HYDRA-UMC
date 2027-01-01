@@ -19,7 +19,7 @@ typedef enum { HAL_OK = 0, HAL_ERROR = 1, HAL_BUSY = 2, HAL_TIMEOUT = 3 } HAL_St
 typedef struct { volatile uint32_t ECR; } FDCAN_GlobalTypeDef;
 typedef struct { FDCAN_GlobalTypeDef *Instance; } FDCAN_HandleTypeDef;
 typedef struct { int unused; } SPI_HandleTypeDef;
-typedef struct { int unused; } IWDG_HandleTypeDef;
+typedef struct { void *Instance; struct { uint32_t Prescaler, Reload, Window; } Init; } IWDG_HandleTypeDef;
 
 typedef struct {
     uint32_t Identifier;
