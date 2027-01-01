@@ -1575,6 +1575,11 @@ class Stage2:
             r.ok(f"CM7 bootloader_*.c compiled ({len(sh_glob(f'{src}/boot', '*.c'))} files)")
         else:
             self.finish_failure("CM7 bootloader failed to compile - see errors above")
+        if "-DHYDRA_BOOT_SPI_MASTER=1" in self.extra_cflags and self.gcc(
+            # with the SPI master mode this bootloader links the SPI driver, and the SPI module of the HAL calls the DMA module (to abort a transfer)
+            self.cflags_cm7, "-x", "c", "-c", f"{h7}/hal_src/stm32h7xx_hal_dma.c", "-o", f"{h7}/cm7_boot_obj/stm32h7xx_hal_dma.o"
+        ) != 0:
+            self.finish_failure("the DMA module of the HAL does not compile - see errors above")
         name = f"HYDRA_KB_CM7_BOOTLOADER_{self.version_tag(header, 'BOOTLOADER_VERSION')}"
         elf = f"{h7}/cm7_boot_obj/{name}.elf"
         objects = [f"{h7}/cm7/startup.o", f"{h7}/cm7/system_stm32h7xx.o", *sh_glob(f"{h7}/cm7_boot_obj", "*.o"), *sh_glob(f"{h7}/hal_obj_cm7", "*.o")]
