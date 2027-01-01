@@ -135,7 +135,7 @@ static void test_a_record_that_stops_reading_after_it_was_found_gives_nothing(vo
 {
     printf("  a record that reads when it is searched for and not when it is copied\n");
     int refused = 0;
-    for (unsigned good = 0; good < 4u; good++) {
+    for (unsigned good = 0; good < 16u; good++) {
         reset_world();
         write_records(1);
         FirmwareMetadata_t meta;
