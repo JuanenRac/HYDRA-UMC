@@ -174,7 +174,7 @@ class BuildFirmwarePortTests(unittest.TestCase):
         self.assertGreater(len([line for line in result.stdout.splitlines() if line.strip().startswith("OK")]), 80)
 
     def test_the_compilation_of_the_boards_runs_its_commands_and_leaves_its_files(self) -> None:
-        for name, text in (("arm-none-eabi-gcc", FAKE_ARM_GCC), ("arm-none-eabi-objcopy", FAKE_OBJCOPY), ("arm-none-eabi-size", FAKE_SIZE), ("git", FAKE_GIT)):
+        for name, text in (("arm-none-eabi-gcc", FAKE_ARM_GCC), ("arm-none-eabi-objcopy", FAKE_OBJCOPY), ("arm-none-eabi-size", FAKE_SIZE), ("arm-none-eabi-nm", "#!/bin/sh\nexit 0\n"), ("git", FAKE_GIT)):
             path = self.bin / name
             path.write_text(text, encoding="utf-8")
             path.chmod(path.stat().st_mode | stat.S_IEXEC)
@@ -201,7 +201,7 @@ class BuildFirmwarePortTests(unittest.TestCase):
         self.assertEqual(len(staged), 18)  # six components, each as .elf, .bin and .hex
 
     def test_the_long_slot_variant_is_built_only_with_the_switch_and_stays_out_of_the_set(self) -> None:
-        for name, text in (("arm-none-eabi-gcc", FAKE_ARM_GCC), ("arm-none-eabi-objcopy", FAKE_OBJCOPY), ("arm-none-eabi-size", FAKE_SIZE), ("git", FAKE_GIT)):
+        for name, text in (("arm-none-eabi-gcc", FAKE_ARM_GCC), ("arm-none-eabi-objcopy", FAKE_OBJCOPY), ("arm-none-eabi-size", FAKE_SIZE), ("arm-none-eabi-nm", "#!/bin/sh\nexit 0\n"), ("git", FAKE_GIT)):
             path = self.bin / name
             path.write_text(text, encoding="utf-8")
             path.chmod(path.stat().st_mode | stat.S_IEXEC)
@@ -281,7 +281,7 @@ class BuildFirmwarePortTests(unittest.TestCase):
 
     def test_a_unit_that_does_not_compile_stops_the_build_and_publishes_nothing(self) -> None:
         # over a folder that holds a complete earlier build: its objects must never be linked in place of the unit that failed
-        for name, text in (("arm-none-eabi-gcc", FAKE_ARM_GCC), ("arm-none-eabi-objcopy", FAKE_OBJCOPY), ("arm-none-eabi-size", FAKE_SIZE), ("git", FAKE_GIT)):
+        for name, text in (("arm-none-eabi-gcc", FAKE_ARM_GCC), ("arm-none-eabi-objcopy", FAKE_OBJCOPY), ("arm-none-eabi-size", FAKE_SIZE), ("arm-none-eabi-nm", "#!/bin/sh\nexit 0\n"), ("git", FAKE_GIT)):
             path = self.bin / name
             path.write_text(text, encoding="utf-8")
             path.chmod(path.stat().st_mode | stat.S_IEXEC)
