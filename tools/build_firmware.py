@@ -180,6 +180,7 @@ def host_cases(root: str) -> list[Case]:
     cases.append(_t("spi_frame_crc host logic tests passed", "host_tests_spi_frame_crc", "test_spi_frame_crc", [CM4_BOOT], quiet=False))
     cases.append(_t("spi_boot_master host logic tests passed", "host_tests_spi_boot_master", "test_spi_boot_master", [H757_COMMON, "tests"], quiet=False))
     cases.append(_t("spi_boot_master_fsm host logic tests passed", "host_tests_spi_boot_master_fsm", "test_spi_boot_master_fsm", [H757_COMMON, "tests"], quiet=False))
+    cases.append(_t("spi_boot_master_fsm host logic tests passed with the H745 profile", "host_tests_spi_boot_master_fsm_h745", "test_spi_boot_master_fsm", [H757_COMMON, "tests"], ["-DHYDRA_DEFAULT_PLATFORM_H757=0"], quiet=False))
     cases.append(_t("clock_tree host logic tests passed", "host_tests_clock_tree", "test_clock_tree", [H757_COMMON], ["-DHYDRA_PLATFORM_H757"], quiet=False))
     for variant, label in (
         (("-DEXPECT_PLATFORM=757",), "default"),
@@ -1076,7 +1077,7 @@ def protocol_nor_commands(root: str, cc: str) -> list[tuple[str, list[str]]]:
 
 
 def protocol_spi_master_commands(root: str, cc: str) -> list[tuple[str, list[str]]]:
-    """The CM7 bootloader with the bootloader as SPI master compiled in (off as it ships): the protocol source, which includes the staging and the verification of the mode, compiled for its syntax only."""
+    """The CM7 bootloader with the bootloader as SPI master compiled in (the default of the H757 profile): the protocol source, which includes the staging and the verification of the mode, compiled for its syntax only."""
     command = [
         cc,
         "-std=gnu11",
@@ -1575,8 +1576,8 @@ class Stage2:
             r.ok(f"CM7 bootloader_*.c compiled ({len(sh_glob(f'{src}/boot', '*.c'))} files)")
         else:
             self.finish_failure("CM7 bootloader failed to compile - see errors above")
-        if "-DHYDRA_BOOT_SPI_MASTER=1" in self.extra_cflags and self.gcc(
-            # with the SPI master mode this bootloader links the SPI driver, and the SPI module of the HAL calls the DMA module (to abort a transfer)
+        if not {"-DHYDRA_BOOT_SPI_MASTER=0", "-DHYDRA_DEFAULT_PLATFORM_H757=0"} & set(self.extra_cflags) and self.gcc(
+            # with the SPI master mode (the default of the H757) this bootloader links the SPI driver, and the SPI module of the HAL calls the DMA module (to abort a transfer)
             self.cflags_cm7, "-x", "c", "-c", f"{h7}/hal_src/stm32h7xx_hal_dma.c", "-o", f"{h7}/cm7_boot_obj/stm32h7xx_hal_dma.o"
         ) != 0:
             self.finish_failure("the DMA module of the HAL does not compile - see errors above")

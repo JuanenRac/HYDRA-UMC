@@ -6,7 +6,9 @@ On the H757 platform profile the CM7 owns the host link (SPI3, the board is the 
 
 ## Status
 
-**The way in is behind `HYDRA_BOOT_SPI_MASTER`, which is off as it ships.** With the switch off an H757 board updates the CM4 (and the CM7) only over the debug connector (SWD). The H745 profile is unchanged.
+**The way in is behind `HYDRA_BOOT_SPI_MASTER`, which is on by default on the H757 profile** (`-DHYDRA_BOOT_SPI_MASTER=0` turns it off). The H745 profile is unchanged.
+
+**It has not run on a board.** There is no service on the host yet (`SpiUpdateHost` is a model) and the READY line is not wired. Until both exist and the bench test passes, update an H757 board, both cores, over the debug connector (SWD).
 
 | Step | What | State |
 | --- | --- | --- |
@@ -18,7 +20,7 @@ On the H757 platform profile the CM7 owns the host link (SPI3, the board is the 
 
 ## The path
 
-No new wire is needed: the host link is the one of [SPI_BOOT_MASTER.md](SPI_BOOT_MASTER.md), and the mailbox is internal to the chip. At each start, with the switch on:
+No new wire is needed: the host link is the one of [SPI_BOOT_MASTER.md](SPI_BOOT_MASTER.md), and the mailbox is internal to the chip. At each start, unless the switch is off:
 
 1. The CM7 bootloader asks the CM4 bootloader for the installed version of its application and for its own version (`OFS_QUERY_VERSION`). With no answer within 1.5 s the host is not asked for the CM4.
 2. It sends HELLO with the hardware identifier of the CM4 (`0x48374334`), its link address (`0x08140000`), the installed version and the version of the CM4 bootloader. The host answers with an OFFER for the target `H757-CM4` or with REFUSE.
@@ -41,8 +43,8 @@ What makes the two cores meet:
 
 ## Tests on the host
 
-`tests/test_cm4_relay_host.c` runs the whole CM4 bootloader and the CM7 side in two threads over one mailbox: an install, a slow host, nothing to offer, a damaged signature, an older version, a link cut half way and a silent CM4. The build of the H757 images (with the switch off and on) runs on every pull request that touches the firmware.
+`tests/test_cm4_relay_host.c` runs the whole CM4 bootloader and the CM7 side in two threads over one mailbox: an install, a slow host, nothing to offer, a damaged signature, an older version, a link cut half way and a silent CM4. The build of the H757 images (with the switch on and off) runs on every pull request that touches the firmware.
 
 ## Bench test (pending)
 
-Load both bootloaders by SWD, built with `HYDRA_BOOT_SPI_MASTER=1`, offer a newer CM4 image from the host and check that it installs and starts. With a logic analyser or a scope check that PA4 to PA7, PD0 and PD1 are never driven by the CM4 from reset to the application. Repeat with a damaged image and with the link cut half way: the previous application or the bootloader must remain, and the chip must not restart over and over.
+Load both bootloaders by SWD, built as they ship, offer a newer CM4 image from the host and check that it installs and starts. With a logic analyser or a scope check that PA4 to PA7, PD0 and PD1 are never driven by the CM4 from reset to the application. Repeat with a damaged image and with the link cut half way: the previous application or the bootloader must remain, and the chip must not restart over and over. Start the board with no host connected as well: it must reach its application.

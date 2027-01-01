@@ -21,7 +21,7 @@
 #include "bootloader_crypto.h"
 #include "bootloader_flash.h"
 #include "bootloader_nor.h"
-#include "BootSpiMaster.h" // the bootloader as SPI master towards the Jetson (HYDRA_BOOT_SPI_MASTER, off as it ships)
+#include "BootSpiMaster.h" // the bootloader as SPI master towards the Jetson (HYDRA_BOOT_SPI_MASTER, on where the CM7 owns the host link)
 #include "update_signature.h"
 #include "update_verify.h"
 #include "readout_gate.h" // read-out protection gate for the read-back (off by default)

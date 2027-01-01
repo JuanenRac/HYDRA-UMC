@@ -11,7 +11,7 @@ executed or marked valid until the whole image has been verified by `image_heade
 first, then the CRC, the hardware identifier, the link address, the vectors, the stack pointer and the anti-rollback rule with its signed downgrade token. This model
 adds only checks that refuse earlier (a target or a minimum bootloader that does not fit is refused before a byte is fetched) and never skips one.
 
-The mode is OFF by default (`BootConfig.spi_master_enabled`, `HYDRA_BOOT_SPI_MASTER` in the firmware build): with it off the model does not touch the link and the
+The mode is OFF by default in this model (`BootConfig.spi_master_enabled`; the firmware switch `HYDRA_BOOT_SPI_MASTER` is on by default on the H757 profile): with it off the model does not touch the link and the
 update goes on over CAN as before. The READY line is the one the host raises when it has something to ask for: the master clocks, the slave warns.
 
 Every exchange is two SPI transactions with the READY line between them: the order goes out in the first (what the host shifts out then is discarded), the host raises READY

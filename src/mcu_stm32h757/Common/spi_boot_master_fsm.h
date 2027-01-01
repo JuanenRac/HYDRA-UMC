@@ -12,7 +12,7 @@
 // how much of the window is the answer.
 //
 // Rules the machine keeps, the same as the model:
-//   - the switch is OFF by default (HYDRA_BOOT_SPI_MASTER 0): with it off the machine does not call a single callback and the update goes on over CAN;
+//   - the switch (HYDRA_BOOT_SPI_MASTER) is on by default where the CM7 owns the host link (H757), and off on the H745; -DHYDRA_BOOT_SPI_MASTER=0 turns it off: with it off the machine does not call a single callback and the update goes on over CAN;
 //   - an offer that does not fit (size, target, minimum bootloader) is refused before a page is asked for;
 //   - a damaged answer, an answer to another request and a READY line that never rises are retried a few times and then the attempt FAILS;
 //   - the staging slot is never marked valid by this machine until `verify` (the chain of trust of the bootloader: signature, CRC, hardware id, link address, vectors,
@@ -23,10 +23,12 @@
 #ifndef HYDRA_UMC_SPI_BOOT_MASTER_FSM_H
 #define HYDRA_UMC_SPI_BOOT_MASTER_FSM_H
 
+#include "platform_profile.h"
 #include "spi_boot_master.h"
 
+// On by default where the CM7 owns the host link: the CM4 of such a board has no bus of its own, and with the mode off it is updated over SWD only.
 #ifndef HYDRA_BOOT_SPI_MASTER
-#define HYDRA_BOOT_SPI_MASTER 0
+#define HYDRA_BOOT_SPI_MASTER (HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM7)
 #endif
 #define SBM_MAX_RETRIES 3u
 

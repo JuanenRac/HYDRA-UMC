@@ -21,8 +21,8 @@ VECTORS = json.loads((ROOT / "tests/spi_boot_master_vectors.json").read_text(enc
 
 
 class SpiBootMasterFsmTests(unittest.TestCase):
-    def test_the_switch_is_off_by_default_and_the_machine_checks_it_first(self):
-        self.assertRegex(FSM, r"#ifndef HYDRA_BOOT_SPI_MASTER\n#define HYDRA_BOOT_SPI_MASTER 0\n#endif")
+    def test_the_switch_is_on_by_default_only_where_the_cm7_owns_the_host_link_and_the_machine_checks_it_first(self):
+        self.assertIn("#ifndef HYDRA_BOOT_SPI_MASTER\n#define HYDRA_BOOT_SPI_MASTER (HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM7)\n#endif", FSM)
         body = FSM.split("static inline SbmResult Sbm_Receive", 1)[1]
         self.assertLess(body.index("if (!cfg->enabled)"), body.index("ops->stage_invalidate"))
         self.assertLess(body.index("if (!cfg->enabled)"), body.index("ops->nonce"))

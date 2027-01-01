@@ -8,7 +8,7 @@ The SPI master clocks and the slave warns: the bootloader polls the READY line, 
 
 ## Switch
 
-`HYDRA_BOOT_SPI_MASTER` in the firmware build, `BootConfig.spi_master_enabled` in the model. **Off by default**: with it off the bootloader does not touch the SPI link and the update goes on over CAN as before. The mode adds a way to receive an image; it never removes one.
+`HYDRA_BOOT_SPI_MASTER` in the firmware build, `BootConfig.spi_master_enabled` in the model. **On by default in the firmware of the H757 profile** (the CM7 owns the host link there), off on the H745 and in the model; `-DHYDRA_BOOT_SPI_MASTER=0` turns it off: with it off the bootloader does not touch the SPI link and the update goes on as without the mode. Nothing here has run on a board, and the service on the host does not exist yet. The mode adds a way to receive an image; it never removes one.
 
 ## Two transactions per exchange
 

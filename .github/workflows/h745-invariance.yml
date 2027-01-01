@@ -190,7 +190,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # the default platform is the H757: a pull request must compile it too, with its switch of the SPI master mode off and on (the sums above are already taken)
+      # the default platform is the H757: a pull request must compile it too, with its switch of the SPI master mode on (as shipped) and off (the sums above are already taken)
       - name: Compile the H757 images as they ship
         if: matrix.side == 'head'
         env:
@@ -198,12 +198,12 @@ jobs:
           HYDRA_UMC_RELEASE: "0"
         run: python3 tools/build_firmware.py
 
-      - name: Compile the H757 images with the SPI master mode on
+      - name: Compile the H757 images with the SPI master mode off
         if: matrix.side == 'head'
         env:
           HYDRA_UMC_CI: "1"
           HYDRA_UMC_RELEASE: "0"
-          HYDRA_EXTRA_CFLAGS: "-DHYDRA_BOOT_SPI_MASTER=1"
+          HYDRA_EXTRA_CFLAGS: "-DHYDRA_BOOT_SPI_MASTER=0"
         run: python3 tools/build_firmware.py
 
   compare:

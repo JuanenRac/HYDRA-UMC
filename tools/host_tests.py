@@ -88,6 +88,7 @@ def table() -> list[HostTest]:
         HostTest("fdcan1_start", "tests/test_fdcan1_start.c", ("tests/stubs/h7fdcanstart", f"{H7}/CM7", f"{H7}/Common"), defines=("HYDRA_FDCAN1_START=1",),
                  extra_sources=(f"{H7}/CM7/Fdcan1Start.c",)),
         HostTest("spi_boot_master_fsm", "tests/test_spi_boot_master_fsm.c", (f"{H7}/Common", "tests")),
+        HostTest("spi_boot_master_fsm@h745", "tests/test_spi_boot_master_fsm.c", (f"{H7}/Common", "tests"), defines=("HYDRA_DEFAULT_PLATFORM_H757=0",)),
         HostTest("clock_tree@h757", "tests/test_clock_tree.c", (f"{H7}/Common",), defines=("HYDRA_PLATFORM_H757",)),
         HostTest("platform_default@h757_default", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=757",)),
         HostTest("platform_default@h745_switch_off", "tests/test_platform_default.c", (f"{H7}/Common",), defines=("EXPECT_PLATFORM=745", "HYDRA_DEFAULT_PLATFORM_H757=0")),
