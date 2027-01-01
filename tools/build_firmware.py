@@ -938,6 +938,18 @@ def bootloader_cases(root: str) -> list[Case]:
                 **GNU,
             )
         )
+    cases.append(  # the H757: the CM4 has no bus of its own and answers through the mailbox
+        _t(
+            "H745 CM4 bootloader update flow host logic tests passed with the H757 platform profile",
+            "host_tests_bootloader_h745_CM4_update_h757",
+            "test_bootloader_h745_update_host",
+            ("tests/stubs/h7protocol", "src/mcu_stm32h757/CM4/boot", H757_COMMON, "src/mcu_stm32h757/CM4", "src/mcu_stm32h757", "tests"),
+            ["-DHYDRA_TEST_CM4", "-DHYDRA_PLATFORM_H757"],
+            sources=("src/mcu_stm32h757/CM4/boot/bootloader_crypto.c",),
+            rerun_on_failure=True,
+            **GNU,
+        )
+    )
     for d in BOOT_DIRS:
         for test in ("test_image_header", "test_update_verify", "test_format2_decision"):
             cases.append(
