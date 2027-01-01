@@ -37,7 +37,8 @@
 #define OFS_HMAC_CHUNK           0x07 // the 64-byte Ed25519 signature of the image: DLC=8 x 8 frames in order, right after START_UPDATE (URTC bootloaders behind the relay still take an HMAC in 4)
 #define OFS_QUERY_VERSION        0x08 // sent to either app or bootloader, whichever is running
 #define OFS_VERSION_RESPONSE      0x09 // DLC=8: byte0(0=app,1=boot)+HardwareID(4)+verMajor(2)+verMinor(1)
-#define OFS_BOOTLOADER_VERSION     0x0A // sent ONLY by the bootloader, alongside +0x09
+#define OFS_BOOTLOADER_VERSION     0x0A // sent ONLY by the bootloader, alongside +0x09. DLC=5: bootloader major, minor, patch (1+1+1) and the patch of the installed application (2).
+                                        // An H757 core answers one frame per request: a query with payload byte 0 = 1 asks it for this one.
 #define OFS_QUERY_ERROR_COUNTERS   0x0B // sent to either app or bootloader
 #define OFS_ERROR_COUNTERS_RESPONSE 0x0C // DLC=2: TEC + REC, read from the FDCAN peripheral's own PSR register
 #define OFS_AUTHORIZE_DOWNGRADE     0x0D // DLC=4. The old constant-magic bypass: no longer accepted (anybody on the bus could send it).
@@ -74,6 +75,9 @@
 #define OFS_FRAM_ERASE_RESPONSE            0x21 // sent BY the bootloader, DLC=8: status and the bytes written
 #define OFS_FRAM_SELFTEST_REQUEST          0x22 // host -> bootloader, DLC=8: write two patterns over a scratch area, read them back and put the old bytes back
 #define OFS_FRAM_SELFTEST_RESPONSE         0x23 // sent BY the bootloader, DLC=8: status and the address that failed
+
+// The end of a read-back over SPI (the CM4's own, never on the CAN bus): DLC=8, length (4) and CRC32 (4) of the whole image, big-endian.
+#define OFS_BACKUP_READ_END                 0x24
 
 // Status/verify-fail codes - identical values to URTC's own, so a shared
 // host-side decoder (HYDRA-UMC-STUDIO's canOta.ts) can use one status enum

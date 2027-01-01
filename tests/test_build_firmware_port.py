@@ -49,6 +49,9 @@ exit 0
 
 FAKE_ARM_GCC = """#!/bin/sh
 echo "GCC $*" >> "$FAKE_LOG"
+if [ -n "$FAKE_FAIL" ]; then
+  case "$* " in *"$FAKE_FAIL "*) exit 1 ;; esac
+fi
 out=""
 prev=""
 for a in "$@"; do
@@ -64,6 +67,9 @@ exit 0
 
 FAKE_OBJCOPY = """#!/bin/sh
 echo "OBJCOPY $*" >> "$FAKE_LOG"
+if [ -n "$FAKE_FAIL" ]; then
+  case "$4" in *"$FAKE_FAIL") exit 1 ;; esac
+fi
 printf 'fake objcopy\\n' > "$4"
 exit 0
 """
@@ -272,6 +278,31 @@ class BuildFirmwarePortTests(unittest.TestCase):
         self.assertNotIn("firmware/HYDRA_RCB_APP_v0.0.1.bin", files)  # the older version of a rebuilt component is replaced
         self.assertIn("firmware/keep_me.txt", files)  # anything else is left alone
         self.assertEqual(len([name for name in files if name.startswith("firmware/HYDRA_")]), 18)
+
+    def test_a_unit_that_does_not_compile_stops_the_build_and_publishes_nothing(self) -> None:
+        # over a folder that holds a complete earlier build: its objects must never be linked in place of the unit that failed
+        for name, text in (("arm-none-eabi-gcc", FAKE_ARM_GCC), ("arm-none-eabi-objcopy", FAKE_OBJCOPY), ("arm-none-eabi-size", FAKE_SIZE), ("git", FAKE_GIT)):
+            path = self.bin / name
+            path.write_text(text, encoding="utf-8")
+            path.chmod(path.stat().st_mode | stat.S_IEXEC)
+        root = self.work / "broken"
+        root.mkdir()
+        shutil.copytree(ROOT / "src", root / "src")
+        env = dict(self.env, FAKE_LOG=str(self.work / "broken.log"), LC_ALL="C", HYDRA_UMC_SKIP_HOST_TESTS="1")
+        for variable in ("HYDRA_UMC_RELEASE", "HYDRA_EXTRA_CFLAGS", "HYDRA_UMC_CI", "FAKE_FAIL"):
+            env.pop(variable, None)
+        command = [sys.executable, str(ROOT / "tools" / "build_firmware.py"), "--root", str(root)]
+        first = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL)
+        self.assertEqual(first.returncode, 0, first.stdout[-3000:] + first.stderr[-3000:])
+        shutil.rmtree(root / "firmware")
+        for failing in (
+            "app/startup.o", "app/system_stm32g4xx.o", "app_obj/RobotControllerRelay.o", "cm4/startup.o", "cm7/system_stm32h7xx.o",
+            "cm7_app_obj/STM32H757XI_CM7_main.o", "cm4_app_obj/STM32H757XI_CM4_main.o", "cm4_app_obj/KinematicBrainCan.o", "cm4_app_obj/SpiApp.o", ".bin", ".hex",
+        ):
+            with self.subTest(failing=failing):
+                result = subprocess.run(command, cwd=root, env=dict(env, FAKE_FAIL=failing), capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL)
+                self.assertEqual(result.returncode, 1, result.stdout[-2000:])
+                self.assertEqual([path.name for path in (root / "firmware").glob("HYDRA_*")] if (root / "firmware").is_dir() else [], [])
 
     def test_a_failing_program_stops_the_build_with_status_one(self) -> None:
         failing = self.bin / "failcc"

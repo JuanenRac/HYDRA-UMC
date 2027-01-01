@@ -117,6 +117,13 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(at(rows, 700)["mode"], "stopped")
         self.assertEqual(at(rows, 2100)["ban"], "stopped")
 
+    def test_a_not_latched_reading_does_not_answer_a_stop(self):
+        rows = run("a_not_latched_reading_does_not_answer_stop")
+        self.assertEqual(at(rows, 105)["mode"], "stopped")
+        self.assertEqual(at(rows, 700)["ban"], "stop_unconfirmed")
+        self.assertEqual(at(rows, 2100)["ban"], "stopped")
+        self.assertEqual(at(rows, 2200)["mode"], "normal")
+
     def test_listen_only_refuses_every_command_but_stop_and_leaving_needs_a_long_press(self):
         rows = run("listen_only_refuses_everything_but_stop")
         self.assertIn("refused:jog_arm:listen_only", effects(at(rows, 300)))

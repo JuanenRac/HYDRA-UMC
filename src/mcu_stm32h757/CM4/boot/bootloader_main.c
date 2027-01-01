@@ -28,6 +28,8 @@
 #include "ipc_hal.h"
 #include "platform_profile.h" /* the bit timing of the stack bus comes from the platform profile, not from numbers here */
 #include "boot_decision.h"
+#include "boot_link.h"      // the set-up faults and the held outgoing reply
+#include "fdcan1_kernel_clock.h" // the H745 profile selects the FDCAN kernel clock its bit timing assumes
 #include "spi_frame_crc.h"
 #include "spi_system.h"   // telemetry and probe commands of the SPI link (off by default)
 
@@ -37,12 +39,6 @@ IWDG_HandleTypeDef  hiwdg;
 
 // Failures of the HAL set-up calls, one bit each. A bootloader that cannot bring up its link must still be able to start a valid application,
 // so the failures are recorded here and decided on in main() instead of being ignored.
-#define BOOT_FAULT_CLOCK        0x01u
-#define BOOT_FAULT_CAN_INIT     0x02u
-#define BOOT_FAULT_CAN_FILTER   0x04u
-#define BOOT_FAULT_CAN_START    0x08u
-#define BOOT_FAULT_SPI_INIT     0x10u
-#define BOOT_FAULT_LINK_MASK    (BOOT_FAULT_CAN_INIT | BOOT_FAULT_CAN_FILTER | BOOT_FAULT_CAN_START | BOOT_FAULT_SPI_INIT)
 volatile uint32_t boot_hal_fault = 0;
 #define BOOT_HAL_NOTE(call, bit) do { if ((call) != HAL_OK) boot_hal_fault |= (bit); } while (0)
 
@@ -150,6 +146,10 @@ static void MX_FDCAN1_Init(void) {
     hfdcan1.Init.TxFifoQueueElmtsNbr = 8;
     hfdcan1.Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
     hfdcan1.Init.TxElmtSize = FDCAN_DATA_BYTES_8;
+#if HYDRA_FDCAN1_KERNEL_CLOCK_SELECTED
+    BOOT_HAL_NOTE(Fdcan1Kernel_Select(), BOOT_FAULT_CAN_INIT);
+    if (boot_hal_fault & BOOT_FAULT_CAN_INIT) return;
+#endif
     BOOT_HAL_NOTE(HAL_FDCAN_Init(&hfdcan1), BOOT_FAULT_CAN_INIT);
     if (boot_hal_fault & BOOT_FAULT_CAN_INIT) return; // the peripheral is not usable: no filter, no start
 
@@ -255,9 +255,11 @@ static uint8_t DispatchFrame(SpiOtaFrame_t *in, uint8_t tx_wire[SPI_FRAME_SIZE])
     if (in->target_tier == SPI_TARGET_STACKA) {
         Relay_ToStackA(in->target_slot, in, &out);
         FrameToWire(&out, tx_wire);
+        BootTxSlot_Filled(&tx_slot);
     } else if (in->target_tier == SPI_TARGET_CM7) {
         Relay_ToCM7(in, &out);
         FrameToWire(&out, tx_wire);
+        BootTxSlot_Filled(&tx_slot);
     } else { // SPI_TARGET_SELF
         if (in->frame_type == OFS_START_UPDATE && in->dlc == 8) {
             return HandleStartUpdate(in->payload); // 1 only when the request was accepted
@@ -274,13 +276,13 @@ static uint8_t DispatchFrame(SpiOtaFrame_t *in, uint8_t tx_wire[SPI_FRAME_SIZE])
         } else if (in->frame_type == OFS_END_UPDATE && in->dlc == 8) {
             HandleEndUpdate(in->payload);
         } else if (in->frame_type == OFS_QUERY_VERSION) {
-            HandleVersionQuery();
+            HandleVersionQuery((uint8_t)(in->dlc >= 1 && in->payload[0] == 1));
         } else if (in->frame_type == OFS_QUERY_ERROR_COUNTERS) {
             HandleErrorCounterQuery();
         } else if (in->frame_type == OFS_AUTHORIZE_DOWNGRADE && in->dlc == 4) {
             HandleAuthorizeDowngrade(in->payload);
         } else if (in->frame_type == OFS_BACKUP_READ_REQUEST) {
-            HandleReadbackStart();
+            HandleReadbackStart(in->payload, in->dlc);
         } else if (in->frame_type == OFS_CONFIRM_HEALTHY) {
             HandleConfirmHealthy();
         }
@@ -309,6 +311,7 @@ static uint8_t DispatchFrame(SpiOtaFrame_t *in, uint8_t tx_wire[SPI_FRAME_SIZE])
 }
 
 static uint32_t last_heartbeat_tick = 0 - 1000;
+static BootTxSlot_t tx_slot; // 1 while tx_wire holds a reply the CM5 has not clocked out yet
 
 int main(void) {
     // IWDG armed as the very first action in main(), before HAL_Init() -
@@ -337,7 +340,7 @@ int main(void) {
 
     MX_SPI1_Init();
     MX_FDCAN1_Init();
-    const uint8_t link_ok = (boot_hal_fault & BOOT_FAULT_LINK_MASK) == 0; // false: the SPI or the bus is not usable, a valid application still starts but no update can come in
+    const uint8_t link_ok = BootLink_CanUpdate(boot_hal_fault); // false: the SPI is not usable, a valid application still starts but no update can come in (a dead stack bus only costs the relay)
 
     uint8_t app_valid = ApplicationIsValid();
 
@@ -364,6 +367,7 @@ int main(void) {
         HAL_GPIO_WritePin(HYDRA_DATA_READY_PORT, HYDRA_DATA_READY_PIN, GPIO_PIN_SET);
         if (HAL_SPI_TransmitReceive(&hspi1, tx_wire, rx_wire, SPI_FRAME_SIZE, 20) == HAL_OK) {
             SpiOtaFrame_t in;
+            BootTxSlot_Delivered(&tx_slot);
             if (Spi_AcceptFrame(rx_wire, &in) && DispatchFrame(&in, tx_wire)) {
                 enter_update_mode = 1;
                 break;
@@ -376,7 +380,10 @@ int main(void) {
             CAN_SendHeartbeat(STATUS_LISTENING, 0xFF);
         }
         SpiOtaFrame_t pending;
-        if (Protocol_TakePendingResponse(&pending)) FrameToWire(&pending, tx_wire);
+        if (BootTxSlot_Free(&tx_slot) && Protocol_TakePendingResponse(&pending)) {
+            FrameToWire(&pending, tx_wire);
+            BootTxSlot_Filled(&tx_slot);
+        }
     }
 
     // see mcu_stm32g474/boot/bootloader_main.c's own
@@ -410,19 +417,22 @@ int main(void) {
     }
 
     CAN_SendStatus(STATUS_LISTENING);
+    uint8_t update_session = 0;   // an accepted update that has not been settled yet (boot_decision.h)
     while (1) {
         HAL_IWDG_Refresh(&hiwdg);
         Ipc_Pump(&IPC_HAL_OPS, 0, IPC_ROLE_GATEWAY);   // finish the handshake of the last frame exchanged with the CM7
         HAL_GPIO_WritePin(HYDRA_DATA_READY_PORT, HYDRA_DATA_READY_PIN, GPIO_PIN_SET);
         if (HAL_SPI_TransmitReceive(&hspi1, tx_wire, rx_wire, SPI_FRAME_SIZE, 20) == HAL_OK) {
             SpiOtaFrame_t in;
+            BootTxSlot_Delivered(&tx_slot);
             if (Spi_AcceptFrame(rx_wire, &in)) DispatchFrame(&in, tx_wire);
         }
         HAL_GPIO_WritePin(HYDRA_DATA_READY_PORT, HYDRA_DATA_READY_PIN, GPIO_PIN_RESET);
 
         SpiOtaFrame_t pending;
-        if (Protocol_TakePendingResponse(&pending)) {
+        if (BootTxSlot_Free(&tx_slot) && Protocol_TakePendingResponse(&pending)) {
             FrameToWire(&pending, tx_wire);
+            BootTxSlot_Filled(&tx_slot);
             // The self-update flow's own success frame (STATUS_VERIFY_OK)
             // is stashed by HandleEndUpdate but NOT immediately followed
             // by a reset the way every other bootloader's own HandleEndUpdate
@@ -466,6 +476,11 @@ int main(void) {
             update_in_progress = 0;
             update_failed = 0;
             CAN_SendStatus(STATUS_LISTENING);
+        }
+
+        // An update that did not happen gives the board back to its application, when that is still good.
+        if (BootDecision_GiveBack(&update_session, update_in_progress, update_failed, HAL_GetTick() - update_last_activity_tick) && ApplicationIsValid()) {
+            NVIC_SystemReset();
         }
     }
 }

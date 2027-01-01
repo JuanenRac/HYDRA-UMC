@@ -47,6 +47,7 @@ typedef struct {
     void (*lib_flush_ready)(void *ctx);              /* tells the library that the area it gave is done (also when it was not drawn) */
     int (*dma_copy)(void *ctx, const Dma2dJob *job); /* the copy into the frame buffer, finished when it returns; 0 on success */
     void *ctx;
+    void (*touch_point)(int x, int y, int pressed); /* may be NULL; else given every point of each new touch frame (the fast path of STOP, UiRuntimeTask_TouchPoint) */
 } UiGlueOps;
 
 typedef struct {
@@ -163,11 +164,14 @@ static inline TouchSample UiGlue_Touch(UiGlue *g, uint32_t now_ms)
     if ((uint32_t)(now_ms - g->last_touch_ms) >= g->cfg.touch_poll_ms) {
         g->last_touch_ms = now_ms;
         g->n.touch_polls++;
-        if (Gt911_Poll(&g->cfg.touch_bus, &g->cfg.touch, &g->touch_state, &g->sample) > GT911_NODATA) {
+        Gt911Points all;
+        all.count = 0u;
+        if (Gt911_PollAll(&g->cfg.touch_bus, &g->cfg.touch, &g->touch_state, &g->sample, g->ops.touch_point ? &all : 0) > GT911_NODATA) {
             g->n.touch_errors++;
             g->touch_state.last.pressed = 0u; /* a controller that fails never leaves a press behind */
             g->sample.pressed = 0u;
         }
+        for (uint8_t i = 0u; i < all.count; i++) g->ops.touch_point((int)all.point[i].x, (int)all.point[i].y, 1);
     }
     return g->sample;
 }

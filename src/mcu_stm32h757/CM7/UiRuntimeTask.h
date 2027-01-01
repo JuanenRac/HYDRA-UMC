@@ -49,7 +49,8 @@
 typedef enum {
     URT_OK = 0,
     URT_E_ARGS = 1,   /* the clock or the picture buffer is missing: nothing was touched */
-    URT_E_CONFIG = 2  /* the table of the screens has no STOP button: the task does not run */
+    URT_E_CONFIG = 2, /* the table of the screens has no STOP button: the task does not run */
+    URT_E_NO_TOUCH = 3 /* nothing feeds the touch into the task: a STOP button that no finger reaches is not shown, the task does not run */
 } UiRuntimeTaskStatus;
 
 /* What the board reads for the view-model on every pass. */
@@ -66,6 +67,7 @@ typedef struct {
     const ui_config_t *ui;                                   /* NULL: UI_CONFIG_DEFAULT */
     uint8_t *picture;                                        /* the buffer of the camera picture (required) */
     uint32_t picture_capacity;
+    int stop_touch_wired;                                    /* 1 only when the caller has connected a touch controller to UiRuntimeTask_TouchPoint; 0 (as Defaults leaves it): Init refuses */
     const FramI2cBus_t *fram_bus;                            /* the bus of the F-RAM of the PIN; NULL: the store reads as unavailable and no PIN is accepted */
     ui_link_transact_t spi_transact;                         /* one exchange with the Jetson; NULL: the panel runs degraded when the grace of the start is over */
     void *spi_context;

@@ -48,6 +48,7 @@ typedef struct {
     uint8_t expected_mask;  /* bit n = the board of slot n has to answer READY */
     uint8_t acked_mask;
     uint8_t missing_mask;   /* after a failed release: the boards that did not answer */
+    uint8_t latched_mask;   /* the boards whose last ESTOP_STATE said they are not READY */
     uint8_t trip_now;       /* a TRIP has to go out at once */
     uint32_t next_trip_ms;
     uint32_t next_alive_ms;
@@ -98,12 +99,19 @@ static inline void EstopBrain_OnFrame(EstopBrain_t *b, uint32_t now_ms, const ui
     }
 }
 
-/* The ESTOP_STATE answer of the board of slot n (4 data bytes, see EstopNode_BuildState). Counts only while a release is pending and only for
- * the epoch of this stop. */
+/* The ESTOP_STATE of the board of slot n (4 data bytes, see EstopNode_BuildState). The last state of each board is kept, and a board can latch on its own (silence, bus-off): Tick turns
+ * that into a stop of the stack. READY acknowledges a release only while one is pending and only for the epoch of this stop. */
 static inline void EstopBrain_OnSlotState(EstopBrain_t *b, uint8_t slot, const uint8_t *data, uint8_t dlc)
 {
-    if (slot > 7u || dlc < 4u || b->release_state != ESTOP_RELEASE_PENDING) return;
-    if (data[0] == ESTOP_STATE_READY && data[1] == b->epoch) b->acked_mask = (uint8_t)(b->acked_mask | (1u << slot));
+    if (slot > 7u || dlc < 4u) return;
+    const uint8_t bit = (uint8_t)(1u << slot);
+    if (data[0] != ESTOP_STATE_READY) {
+        b->latched_mask = (uint8_t)(b->latched_mask | bit);
+        b->acked_mask = (uint8_t)(b->acked_mask & (uint8_t)~bit); /* newer than an acknowledgement of this release */
+        return;
+    }
+    b->latched_mask = (uint8_t)(b->latched_mask & (uint8_t)~bit);
+    if (b->release_state == ESTOP_RELEASE_PENDING && data[1] == b->epoch) b->acked_mask = (uint8_t)(b->acked_mask | bit);
 }
 
 /* A person asked, in an authenticated administrative action, to end the stop; expected_mask lists the boards that have to confirm.
@@ -143,6 +151,8 @@ static inline uint8_t EstopBrain_Tick(EstopBrain_t *b, uint32_t now_ms, uint8_t 
             b->next_trip_ms = (uint32_t)(now_ms + ESTOP_TRIP_REPEAT_MS);
         }
     }
+    /* One of the boards of the last release says it is latched while the stack runs: one stack, one state, so everything stops and the release can be asked for again. */
+    if (!b->tripped && (b->latched_mask & b->expected_mask) != 0u) EstopBrain_Trip(b, now_ms, ESTOP_REASON_CONTROLLER);
     if (b->trip_now) {
         b->trip_now = 0u;
         EstopBrain_Build_(b, out, ESTOP_KIND_TRIP, b->reason);

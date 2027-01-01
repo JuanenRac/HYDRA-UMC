@@ -144,6 +144,7 @@ typedef struct {
     ImageHeaderExpect_t expect;          // hardware id, link address, RAM, and the first two words of the image as received
     int            have_installed;       // 0: nothing valid is installed
     ImageVersion_t installed;
+    int            installed_damaged;    // 1: the application in flash is not what the metadata says, so the same version may be installed again
     uint32_t       counter_floor;        // the larger of the floor kept in the metadata and the one compiled into the bootloader
     // the trusted keys (revoked ones are not here) and their ids, and the Ed25519 check under one of them
     uint8_t        key_count;
@@ -189,7 +190,10 @@ static inline UpdateVerdict_t UpdateVerify_Decide2(const UpdateVerify2Input_t *i
         ImageHeader_DowngradeMessage(in->nonce, &in->installed, &header.base.version, in->actual_digest, message);
         downgrade_authorized = in->verify(message, DOWNGRADE_MESSAGE_LEN, in->token, key, in->verify_context) ? 1 : 0;
     }
-    if (ImageHeader_CheckRollback(&header.base, in->have_installed ? &in->installed : NULL, downgrade_authorized) != IMAGE_HEADER_OK) {
+    // Repairing: the very version the metadata names, over an application that no longer matches it. An older one is still refused.
+    const int repair = in->have_installed && in->installed_damaged && header.base.version.major == in->installed.major &&
+                       header.base.version.minor == in->installed.minor && header.base.version.patch == in->installed.patch;
+    if (!repair && ImageHeader_CheckRollback(&header.base, in->have_installed ? &in->installed : NULL, downgrade_authorized) != IMAGE_HEADER_OK) {
         return UPDATE_VERDICT_ROLLBACK;
     }
     if (header_out != NULL) *header_out = header;

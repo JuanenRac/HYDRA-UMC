@@ -6,8 +6,9 @@
  * touch_gt911.h - the touch input of the interface (HAL-free, host-testable): reads a Goodix GT911 through the two operations of an I2C bus (write and read of 7-bit addresses, the shape
  * of CM7/I2cBuses.c) and gives the interface one sample, pressed or released with a position in the pixels of the picture. The controller has 16-bit register addresses, sent high byte
  * first. The status register (0x814E) says in bit 7 that a new frame of points is ready and in bits 0-3 how many points; the first point (0x8150) is eight bytes: track id, X and Y as
- * little-endian 16-bit values, size. The frame is acknowledged by writing 0 to the status register, otherwise the controller does not report the next one. Only the first point is used (the
- * interface is a single-touch one: STOP, buttons and the jog arm). The raw position is turned into a position of the picture by the numbers of config/lvgl.cfg (swap, mirror, scale); a point
+ * little-endian 16-bit values, size. The frame is acknowledged by writing 0 to the status register, otherwise the controller does not report the next one. The sample of the interface is the
+ * first point (the screens are single-touch ones: buttons and the jog arm); Gt911_PollAll also gives every point of the frame, for the fast path of STOP, which a second finger must reach
+ * while another one rests on the glass. The raw position is turned into a position of the picture by the numbers of config/lvgl.cfg (swap, mirror, scale); a point
  * outside the raw size is refused and the previous sample stays. When no new frame is ready the previous sample is repeated, which is what the input of the library wants. The model on
  * the real panel is not confirmed; tools/touch_gt911.py is the Python twin. OFF by default: nothing calls this file (HYDRA_TOUCH_GT911 0). Evidence: simulator; nothing here has
  * run on a board.
@@ -56,6 +57,12 @@ typedef struct {
 typedef struct {
     TouchSample last;
 } Gt911State;
+
+/* Every point of the frame just read, as positions of the picture (all pressed); a point outside the raw size is left out. */
+typedef struct {
+    uint8_t count;
+    TouchSample point[GT911_MAX_POINTS];
+} Gt911Points;
 
 static inline int Gt911_Check(const Gt911Config *c)
 {
@@ -120,13 +127,16 @@ static inline int Gt911_Probe(const Gt911Bus *b, const Gt911Config *c)
     return (id[0] == '9' && id[1] == '1' && id[2] == '1' && id[3] == 0U) ? GT911_OK : GT911_E_ID;
 }
 
-/* One poll: GT911_OK with a new sample, GT911_NODATA when no frame is ready (the previous sample is given again). A frame that was read is always acknowledged. */
-static inline int Gt911_Poll(const Gt911Bus *b, const Gt911Config *c, Gt911State *s, TouchSample *out)
+/* One poll: GT911_OK with a new sample, GT911_NODATA when no frame is ready (the previous sample is given again). A frame that was read is always acknowledged. With `all` NULL only the
+ * first point is read; otherwise every point of a new frame is read and `all` holds them (none when no frame is ready or the read failed). */
+static inline int Gt911_PollAll(const Gt911Bus *b, const Gt911Config *c, Gt911State *s, TouchSample *out, Gt911Points *all)
 {
-    uint8_t status, raw[GT911_POINT_BYTES];
+    uint8_t status, raw[GT911_MAX_POINTS * GT911_POINT_BYTES];
     uint16_t x, y;
-    unsigned count;
-    int rc = Gt911_Check(c);
+    unsigned count, i;
+    int rc;
+    if (all != 0) all->count = 0U;
+    rc = Gt911_Check(c);
     if (rc != GT911_OK) return rc;
     if (b == 0 || b->write == 0 || b->read == 0 || s == 0 || out == 0) return GT911_E_ARG;
     *out = s->last;
@@ -141,8 +151,16 @@ static inline int Gt911_Poll(const Gt911Bus *b, const Gt911Config *c, Gt911State
     if (count == 0U) {
         s->last.pressed = 0U;
     } else {
-        rc = Gt911_Reg(b, c->address7, GT911_REG_POINT0, raw, GT911_POINT_BYTES);
+        rc = Gt911_Reg(b, c->address7, GT911_REG_POINT0, raw, (uint16_t)((all != 0 ? count : 1U) * GT911_POINT_BYTES));
         if (rc != GT911_OK) return rc;
+        for (i = 0U; all != 0 && i < count; i++) {
+            const uint8_t *p = raw + i * GT911_POINT_BYTES;
+            if (Gt911_Map(c, (uint16_t)(p[1] | ((unsigned)p[2] << 8)), (uint16_t)(p[3] | ((unsigned)p[4] << 8)), &x, &y) != GT911_OK) continue;
+            all->point[all->count].pressed = 1U;
+            all->point[all->count].x = x;
+            all->point[all->count].y = y;
+            all->count++;
+        }
         rc = Gt911_Map(c, (uint16_t)(raw[1] | ((unsigned)raw[2] << 8)), (uint16_t)(raw[3] | ((unsigned)raw[4] << 8)), &x, &y);
         if (rc != GT911_OK) {
             (void)Gt911_Ack(b, c->address7);
@@ -154,6 +172,11 @@ static inline int Gt911_Poll(const Gt911Bus *b, const Gt911Config *c, Gt911State
     }
     *out = s->last;
     return Gt911_Ack(b, c->address7);
+}
+
+static inline int Gt911_Poll(const Gt911Bus *b, const Gt911Config *c, Gt911State *s, TouchSample *out)
+{
+    return Gt911_PollAll(b, c, s, out, 0);
 }
 
 #endif /* HYDRA_UMC_TOUCH_GT911_H */

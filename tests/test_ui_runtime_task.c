@@ -92,6 +92,7 @@ static UiRuntimeTaskConfig full_config(void)
 {
     UiRuntimeTaskConfig cfg;
     UiRuntimeTask_Defaults(&cfg, now, picture, sizeof(picture));
+    cfg.stop_touch_wired = 1;
     cfg.fram_bus = &fram_bus;
     cfg.spi_transact = spi_transact;
     cfg.inputs = read_inputs;
@@ -202,6 +203,9 @@ static void test_the_defaults(void)
           "no optional piece");
     reset_doubles();
     cfg.ui = NULL;
+    CHECK(cfg.stop_touch_wired == 0, "no touch is taken for granted");
+    CHECK(UiRuntimeTask_Init(&cfg) == URT_E_NO_TOUCH && !UiRuntimeTask_Running() && UiRuntimeTask_Step() == 0u, "without a touch controller the task does not run");
+    cfg.stop_touch_wired = 1;
     CHECK(UiRuntimeTask_Init(&cfg) == URT_OK, "a configuration without the view-model one takes the default");
     CHECK(UiRuntimeTask_Running(), "running");
     CHECK(UiRuntimeTask_Runtime()->core.cfg.jetson_timeout_ms == UI_CONFIG_DEFAULT.jetson_timeout_ms, "the default is the one in use");

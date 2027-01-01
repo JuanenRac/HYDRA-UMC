@@ -19,7 +19,7 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Hardware-CERN%20OHL--S-orange.svg" alt="Hardware">
   <img src="https://img.shields.io/badge/Language-C11-00599C.svg" alt="Language">
   <img src="https://img.shields.io/badge/Platform-STM32H757-003551.svg" alt="Platform">
-  <img src="https://img.shields.io/badge/Tests-1781%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1793%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.3.8-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-FFB020.svg" alt="Maturity">
 </p>
@@ -40,10 +40,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versão | `0.3.8` |
 | Maturidade | Estrutura inicial |
-| Testes | 1781 (`python -m unittest discover -s tests -p 'test_*.py'`) |
+| Testes | 1793 (`python -m unittest discover -s tests -p 'test_*.py'`) |
 | Tecnologia | STM32H757 (dual-core) / STM32G474 / FreeRTOS (AMP) / FDCAN in classic mode with no FD frames / SWD/JTAG |
 | Destino | Uma placa com microcontrolador (o firmware); compila-se num PC |
-| Em hardware real | Em uso diário em hardware real: a verificação de honestidade deste README diz onde |
+| Em hardware real | Executado numa bancada de ensaio: a verificação de honestidade deste README diz que partes correram em hardware real |
 
 **Ir para:** [Visão geral](#-visão-geral) · [Arquitetura](#-arquitetura) · [Funcionalidades](#-funcionalidades) · [Segurança e proteção](#-segurança-e-proteção) · [Interfaces](#-interfaces) · [Configuração](#-configuração) · [Início rápido](#-início-rápido) · [Testes](#-testes) · [Resolução de problemas](#-resolução-de-problemas) · [Estrutura do repositório](#-estrutura-do-repositório) · [Projetos relacionados](#-projetos-relacionados)
 
@@ -56,8 +56,8 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 | Área | Estado | O que significa aqui |
 |---|---|---|
 | Software | 🟠 | Só estrutura e as primeiras peças; falta a maior parte do trabalho |
-| Testes | 🟡 | 1781 testes automáticos, executados a cada alteração |
-| Hardware real | 🟡 | Em uso diário em hardware real: a verificação de honestidade deste README diz onde |
+| Testes | 🟡 | 1793 testes automáticos, executados a cada alteração |
+| Hardware real | 🟡 | Executado numa bancada de ensaio: a verificação de honestidade deste README diz que partes correram em hardware real |
 | Documentação | 🟡 | README em oito idiomas, verificado contra o manifesto a cada alteração |
 
 ## 🎯 Visão geral
@@ -224,7 +224,7 @@ O que as máquinas de desenvolvimento deste projeto têm realmente instalado e v
 
 ## 🧪 Testes
 
-1781 testes automáticos correm com `python -m unittest discover -s tests -p 'test_*.py'`. Esse número junta os testes das fontes do firmware, do cabeçalho de imagem assinado e dos identificadores CAN e os da ponte SPI da CM5 (os da ponte SPI correm à parte, com `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` e `-s src/cm5_host/spi_bridge/tests`). A lógica em C dos carregadores de arranque e do relé é verificada por outros programas compilados com um compilador de C normal do anfitrião, no passo 1b de `tools/build_firmware.py`. Nenhum precisa de uma placa.
+1793 testes automáticos correm com `python -m unittest discover -s tests -p 'test_*.py'`. Esse número junta os testes das fontes do firmware, do cabeçalho de imagem assinado e dos identificadores CAN e os da ponte SPI da CM5 (os da ponte SPI correm à parte, com `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` e `-s src/cm5_host/spi_bridge/tests`). A lógica em C dos carregadores de arranque e do relé é verificada por outros programas compilados com um compilador de C normal do anfitrião, no passo 1b de `tools/build_firmware.py`. Nenhum precisa de uma placa.
 
 A CI executa `HYDRA_UMC_CI=1 python tools/ci_validate.py`, que verifica o manifesto, os documentos, os oito README e as imagens.
 
@@ -295,7 +295,7 @@ HYDRA-UMC/
 
 ## 🗺️ Roteiro e limites conhecidos
 
-O que existe hoje limita-se aos três carregadores de arranque, às aplicações de comunicação da CM4 e da G474 e à ponte SPI do lado da CM5; o resto da especificação é desenho. Nenhuma placa própria foi montada ou testada, as duas pastas de placa ainda não têm esquema, e as aplicações são testes de fumo FreeRTOS que comutam um pino, não o firmware de movimento, visão e relé. Os carregadores e a ponte foram testados num computador anfitrião, nunca nos chips reais.
+O que existe hoje limita-se aos três carregadores de arranque, às aplicações de comunicação da CM4 e da G474 e à ponte SPI do lado da CM5; o resto da especificação é desenho. Nenhuma placa própria foi montada ou testada, as duas pastas de placa ainda não têm esquema, e as aplicações são testes de fumo FreeRTOS que comutam um pino, não o firmware de movimento, visão e relé. Os carregadores e a ponte são testados num computador anfitrião; o firmware foi experimentado em bancada com placas Nucleo/G474, sem nenhuma placa deste desenho montada.
 
 ## 🌍 Idiomas
 

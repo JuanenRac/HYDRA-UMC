@@ -19,7 +19,7 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Hardware-CERN%20OHL--S-orange.svg" alt="Hardware">
   <img src="https://img.shields.io/badge/Language-C11-00599C.svg" alt="Language">
   <img src="https://img.shields.io/badge/Platform-STM32H757-003551.svg" alt="Platform">
-  <img src="https://img.shields.io/badge/Tests-1781%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1793%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.3.8-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-FFB020.svg" alt="Maturity">
 </p>
@@ -40,10 +40,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.3.8` |
 | Maturity | Scaffolding |
-| Tests | 1781 (`python -m unittest discover -s tests -p 'test_*.py'`) |
+| Tests | 1793 (`python -m unittest discover -s tests -p 'test_*.py'`) |
 | Stack | STM32H757 (dual-core) / STM32G474 / FreeRTOS (AMP) / FDCAN in classic mode with no FD frames / SWD/JTAG |
 | Target | A microcontroller board (the firmware); built on a PC |
-| On real hardware | In daily use on real hardware: the honesty check of this README says where |
+| On real hardware | Run on a bench setup: the honesty check of this README says which parts ran on real hardware |
 
 **Jump to:** [Overview](#-overview) · [Architecture](#-architecture) · [Features](#-features) · [Security & Safety](#-security--safety) · [Interfaces](#-interfaces) · [Configuration](#-configuration) · [Quick start](#-quick-start) · [Testing](#-testing) · [Troubleshooting](#-troubleshooting) · [Repository Structure](#-repository-structure) · [Related Projects](#-related-projects)
 
@@ -56,8 +56,8 @@ Each line is one part of this repository and the light says how far it is today.
 | Area | State | What it means here |
 |---|---|---|
 | Software | 🟠 | Structure and first pieces only; most of the work is still to do |
-| Tests | 🟡 | 1781 automated tests, run on every change |
-| Real hardware | 🟡 | In daily use on real hardware: the honesty check of this README says where |
+| Tests | 🟡 | 1793 automated tests, run on every change |
+| Real hardware | 🟡 | Run on a bench setup: the honesty check of this README says which parts ran on real hardware |
 | Documentation | 🟡 | README in eight languages, checked against the manifest on every change |
 
 ## 🎯 Overview
@@ -242,7 +242,7 @@ default targets, 0 errors) - not a theoretical list:
 
 ## 🧪 Testing
 
-1781 automated tests run with `python -m unittest discover -s tests -p 'test_*.py'`. That number counts the host tests, with simulated hardware, of the firmware sources, the signed image header and the CAN identifiers together with those of the CM5 SPI bridge (the SPI bridge ones run apart, with `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` and `-s src/cm5_host/spi_bridge/tests`). The C logic of the bootloaders and of the relay is checked by further programs compiled with a plain host C compiler, in step 1b of `tools/build_firmware.py`. None of them needs a board.
+1793 automated tests run with `python -m unittest discover -s tests -p 'test_*.py'`. That number counts the host tests, with simulated hardware, of the firmware sources, the signed image header and the CAN identifiers together with those of the CM5 SPI bridge (the SPI bridge ones run apart, with `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` and `-s src/cm5_host/spi_bridge/tests`). The C logic of the bootloaders and of the relay is checked by further programs compiled with a plain host C compiler, in step 1b of `tools/build_firmware.py`. None of them needs a board.
 
 The CI runs `HYDRA_UMC_CI=1 python tools/ci_validate.py`, which checks the manifest, the documents, the eight READMEs and the pictures.
 
@@ -338,7 +338,7 @@ HYDRA-UMC/
 
 ## 🗺️ Roadmap & Known limits
 
-What exists today is limited to the three bootloaders, the CM4 and G474 communication applications and the CM5-side SPI bridge; the rest of the specification is design. No custom board has been populated or tested, the two board folders hold no schematic yet, and the applications are FreeRTOS smoke tests that toggle a pin, not the motion, vision and relay firmware. The bootloaders and the bridge were tested on a host computer, never on the real chips.
+What exists today is limited to the three bootloaders, the CM4 and G474 communication applications and the CM5-side SPI bridge; the rest of the specification is design. No custom board has been populated or tested, the two board folders hold no schematic yet, and the applications are FreeRTOS smoke tests that toggle a pin, not the motion, vision and relay firmware. The bootloaders and the bridge are tested on a host computer; the firmware has been tried on a bench with Nucleo/G474 boards, with no board of this design populated.
 
 ## 🌍 Languages
 

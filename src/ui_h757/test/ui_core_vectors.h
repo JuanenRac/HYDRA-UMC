@@ -229,6 +229,29 @@ static const char *const ui_expected_6[] = {
 
 static const ui_vector_event_t ui_events_7[] = {
     {0u, "HB", 0, 0, 0},
+    {100u, "DOWN", 0, 0, 0},
+    {105u, "ESTOP", 0, 0, 0},
+    {200u, "HB", 0, 0, 0},
+    {700u, "ESTOP", 0, 0, 0},
+    {1500u, "HB", 0, 0, 0},
+    {2000u, "ESTOP", 1, 0, 0},
+    {2100u, "HB", 0, 0, 0},
+    {2200u, "ESTOP", 0, 0, 0},
+};
+static const char *const ui_expected_7[] = {
+    "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
+    "t=100 ev=DOWN mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=01 hold=- ban=stopped caps=0e01 fx=stop",
+    "t=105 ev=ESTOP mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=01 hold=- ban=stopped caps=0e01 fx=-",
+    "t=200 ev=HB mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=01 hold=- ban=stopped caps=0e01 fx=-",
+    "t=700 ev=ESTOP mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=010 un=010 arm=0 stop=01 hold=- ban=stop_unconfirmed caps=0e01 fx=alarm+:stop_unconfirmed",
+    "t=1500 ev=HB mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=010 un=010 arm=0 stop=01 hold=- ban=stop_unconfirmed caps=0e01 fx=-",
+    "t=2000 ev=ESTOP mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=10 hold=- ban=stopped caps=0e03 fx=alarm-:stop_unconfirmed",
+    "t=2100 ev=HB mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=10 hold=- ban=stopped caps=0e03 fx=-",
+    "t=2200 ev=ESTOP mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
+};
+
+static const ui_vector_event_t ui_events_8[] = {
+    {0u, "HB", 0, 0, 0},
     {100u, "DOWN", 10, 0, 0},
     {200u, "UP", 10, 0, 0},
     {300u, "DOWN", 2, 0, 0},
@@ -250,7 +273,7 @@ static const ui_vector_event_t ui_events_7[] = {
     {4400u, "TICK", 0, 0, 0},
     {4500u, "UP", 1, 0, 0},
 };
-static const char *const ui_expected_7[] = {
+static const char *const ui_expected_8[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=DOWN mode=normal link=ok bus=ok lo=1 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=listen_only caps=0e01 fx=listen:1",
     "t=200 ev=UP mode=normal link=ok bus=ok lo=1 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=listen_only caps=0e01 fx=-",
@@ -274,7 +297,7 @@ static const char *const ui_expected_7[] = {
     "t=4500 ev=UP mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=10 hold=- ban=stopped caps=0e03 fx=-",
 };
 
-static const ui_vector_event_t ui_events_8[] = {
+static const ui_vector_event_t ui_events_9[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "ESTOP", 1, 0, 0},
     {200u, "DOWN", 1, 0, 0},
@@ -287,7 +310,7 @@ static const ui_vector_event_t ui_events_8[] = {
     {2500u, "UP", 1, 0, 0},
     {2600u, "ESTOP", 0, 0, 0},
 };
-static const char *const ui_expected_8[] = {
+static const char *const ui_expected_9[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=ESTOP mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=10 hold=- ban=stopped caps=0e03 fx=-",
     "t=200 ev=DOWN mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=10 hold=release ban=stopped caps=0e03 fx=-",
@@ -301,7 +324,7 @@ static const char *const ui_expected_8[] = {
     "t=2600 ev=ESTOP mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
 };
 
-static const ui_vector_event_t ui_events_9[] = {
+static const ui_vector_event_t ui_events_10[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "DOWN", 0, 0, 0},
     {150u, "ESTOP", 1, 0, 0},
@@ -310,7 +333,7 @@ static const ui_vector_event_t ui_events_9[] = {
     {2600u, "DOWN", 1, 0, 0},
     {2700u, "UP", 1, 0, 0},
 };
-static const char *const ui_expected_9[] = {
+static const char *const ui_expected_10[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=DOWN mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=01 hold=- ban=stopped caps=0e01 fx=stop",
     "t=150 ev=ESTOP mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=10 hold=- ban=stopped caps=0e03 fx=-",
@@ -320,7 +343,7 @@ static const char *const ui_expected_9[] = {
     "t=2700 ev=UP mode=stopped link=silent bus=ok lo=0 lk=0 scr=0 al=001 un=001 arm=0 stop=10 hold=- ban=stopped caps=0e01 fx=-",
 };
 
-static const ui_vector_event_t ui_events_10[] = {
+static const ui_vector_event_t ui_events_11[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "DOWN", 0, 0, 0},
     {150u, "ESTOP", 1, 0, 0},
@@ -332,7 +355,7 @@ static const ui_vector_event_t ui_events_10[] = {
     {4400u, "ESTOP", 0, 0, 0},
     {4500u, "DOWN", 2, 0, 0},
 };
-static const char *const ui_expected_10[] = {
+static const char *const ui_expected_11[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=DOWN mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=01 hold=- ban=stopped caps=0e01 fx=stop",
     "t=150 ev=ESTOP mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=10 hold=- ban=stopped caps=0e03 fx=-",
@@ -345,14 +368,14 @@ static const char *const ui_expected_10[] = {
     "t=4500 ev=DOWN mode=degraded link=silent bus=ok lo=0 lk=0 scr=0 al=001 un=001 arm=0 stop=00 hold=- ban=degraded caps=0e01 fx=refused:jog_arm:degraded",
 };
 
-static const ui_vector_event_t ui_events_11[] = {
+static const ui_vector_event_t ui_events_12[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "HB", 0, 0, 0},
     {2000u, "TICK", 0, 0, 0},
     {2100u, "DOWN", 2, 0, 0},
     {2200u, "DOWN", 3, 0, 0},
 };
-static const char *const ui_expected_11[] = {
+static const char *const ui_expected_12[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=2000 ev=TICK mode=degraded link=silent bus=ok lo=0 lk=0 scr=0 al=001 un=001 arm=0 stop=00 hold=- ban=degraded caps=0e05 fx=alarm+:jetson_lost",
@@ -360,7 +383,7 @@ static const char *const ui_expected_11[] = {
     "t=2200 ev=DOWN mode=degraded link=silent bus=ok lo=0 lk=0 scr=0 al=001 un=001 arm=1 stop=00 hold=- ban=degraded caps=0ffd fx=jog:x_plus",
 };
 
-static const ui_vector_event_t ui_events_12[] = {
+static const ui_vector_event_t ui_events_13[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "HB", 1, 0, 0},
     {200u, "HB", 2, 0, 0},
@@ -380,7 +403,7 @@ static const ui_vector_event_t ui_events_12[] = {
     {2700u, "TICK", 0, 0, 0},
     {2800u, "UP", 1, 0, 0},
 };
-static const char *const ui_expected_12[] = {
+static const char *const ui_expected_13[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=040 un=040 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=alarm+:zone_warning",
     "t=200 ev=HB mode=alarm link=ok bus=ok lo=0 lk=0 scr=0 al=080 un=080 arm=0 stop=00 hold=- ban=alarm caps=0e01 fx=alarm-:zone_warning,alarm+:zone_danger",
@@ -401,7 +424,7 @@ static const char *const ui_expected_12[] = {
     "t=2800 ev=UP mode=stopped link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=10 hold=- ban=stopped caps=0e03 fx=-",
 };
 
-static const ui_vector_event_t ui_events_13[] = {
+static const ui_vector_event_t ui_events_14[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "DOWN", 2, 0, 0},
     {1000u, "HB", 0, 0, 0},
@@ -418,7 +441,7 @@ static const ui_vector_event_t ui_events_13[] = {
     {10200u, "HB", 0, 0, 0},
     {10300u, "DOWN", 3, 0, 0},
 };
-static const char *const ui_expected_13[] = {
+static const char *const ui_expected_14[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=DOWN mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=1 stop=00 hold=- ban=normal caps=0ffd fx=jog_armed",
     "t=1000 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=1 stop=00 hold=- ban=normal caps=0ffd fx=-",
@@ -436,7 +459,7 @@ static const char *const ui_expected_13[] = {
     "t=10300 ev=DOWN mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=refused:jog_x_plus:not_armed",
 };
 
-static const ui_vector_event_t ui_events_14[] = {
+static const ui_vector_event_t ui_events_15[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "CAN", 1, 255, 255},
     {200u, "SPI_ERR", 0, 0, 0},
@@ -449,7 +472,7 @@ static const ui_vector_event_t ui_events_14[] = {
     {3000u, "DOWN", 2, 0, 0},
     {3100u, "DOWN", 1, 0, 0},
 };
-static const char *const ui_expected_14[] = {
+static const char *const ui_expected_15[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=CAN mode=alarm link=ok bus=off lo=0 lk=0 scr=0 al=008 un=008 arm=0 stop=00 hold=- ban=bus_off caps=0e01 fx=alarm+:can_bus_off",
     "t=200 ev=SPI_ERR mode=alarm link=ok bus=off lo=0 lk=0 scr=0 al=008 un=008 arm=0 stop=00 hold=- ban=bus_off caps=0e01 fx=-",
@@ -463,7 +486,7 @@ static const char *const ui_expected_14[] = {
     "t=3100 ev=DOWN mode=stopped link=spi_fault bus=off lo=0 lk=0 scr=0 al=01a un=01a arm=0 stop=01 hold=- ban=stop_unconfirmed caps=0e01 fx=refused:release:bus_fault",
 };
 
-static const ui_vector_event_t ui_events_15[] = {
+static const ui_vector_event_t ui_events_16[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "DOWN", 2, 0, 0},
     {200u, "DOWN", 0, 0, 0},
@@ -481,7 +504,7 @@ static const ui_vector_event_t ui_events_15[] = {
     {2600u, "DOWN", 2, 0, 0},
     {2700u, "HB", 0, 0, 0},
 };
-static const char *const ui_expected_15[] = {
+static const char *const ui_expected_16[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=-",
     "t=100 ev=DOWN mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=refused:jog_arm:locked",
     "t=200 ev=DOWN mode=stopped link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=01 hold=- ban=stopped caps=0e01 fx=stop",
@@ -500,7 +523,7 @@ static const char *const ui_expected_15[] = {
     "t=2700 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=1 stop=00 hold=- ban=normal caps=0ffd fx=-",
 };
 
-static const ui_vector_event_t ui_events_16[] = {
+static const ui_vector_event_t ui_events_17[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "PIN_BAD", 0, 0, 0},
     {200u, "PIN_BAD", 0, 0, 0},
@@ -518,7 +541,7 @@ static const ui_vector_event_t ui_events_16[] = {
     {8500u, "HB", 0, 0, 0},
     {8600u, "DOWN", 3, 0, 0},
 };
-static const char *const ui_expected_16[] = {
+static const char *const ui_expected_17[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=-",
     "t=100 ev=PIN_BAD mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=pin_wrong",
     "t=200 ev=PIN_BAD mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=pin_wrong",
@@ -537,14 +560,14 @@ static const char *const ui_expected_16[] = {
     "t=8600 ev=DOWN mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=refused:jog_x_plus:locked",
 };
 
-static const ui_vector_event_t ui_events_17[] = {
+static const ui_vector_event_t ui_events_18[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "PIN_BAD", 0, 0, 0},
     {200u, "PIN_OK", 0, 0, 0},
     {300u, "DOWN", 2, 0, 0},
     {400u, "DOWN", 3, 0, 0},
 };
-static const char *const ui_expected_17[] = {
+static const char *const ui_expected_18[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=PIN_BAD mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=200 ev=PIN_OK mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
@@ -552,7 +575,7 @@ static const char *const ui_expected_17[] = {
     "t=400 ev=DOWN mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=1 stop=00 hold=- ban=normal caps=0ffd fx=jog:x_plus",
 };
 
-static const ui_vector_event_t ui_events_18[] = {
+static const ui_vector_event_t ui_events_19[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "PIN_OK", 0, 0, 0},
     {200u, "DOWN", 10, 0, 0},
@@ -570,7 +593,7 @@ static const ui_vector_event_t ui_events_18[] = {
     {7300u, "HB", 0, 0, 0},
     {7400u, "UP", 10, 0, 0},
 };
-static const char *const ui_expected_18[] = {
+static const char *const ui_expected_19[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=-",
     "t=100 ev=PIN_OK mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=unlocked",
     "t=200 ev=DOWN mode=normal link=ok bus=ok lo=1 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=listen_only caps=0e01 fx=listen:1",
@@ -589,7 +612,7 @@ static const char *const ui_expected_18[] = {
     "t=7400 ev=UP mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
 };
 
-static const ui_vector_event_t ui_events_19[] = {
+static const ui_vector_event_t ui_events_20[] = {
     {0u, "HB", 0, 0, 0},
     {10u, "PIN_FAILURES", 3, 0, 0},
     {200u, "PIN_OK", 0, 0, 0},
@@ -601,7 +624,7 @@ static const ui_vector_event_t ui_events_19[] = {
     {3300u, "PIN_BAD", 0, 0, 0},
     {3400u, "PIN_OK", 0, 0, 0},
 };
-static const char *const ui_expected_19[] = {
+static const char *const ui_expected_20[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=-",
     "t=10 ev=PIN_FAILURES mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=pin_lockout",
     "t=200 ev=PIN_OK mode=normal link=ok bus=ok lo=0 lk=1 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=locked caps=0e01 fx=-",
@@ -614,7 +637,7 @@ static const char *const ui_expected_19[] = {
     "t=3400 ev=PIN_OK mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
 };
 
-static const ui_vector_event_t ui_events_20[] = {
+static const ui_vector_event_t ui_events_21[] = {
     {0u, "HB", 0, 0, 0},
     {100u, "NAV", 7, 0, 0},
     {200u, "DOWN", 11, 0, 0},
@@ -626,7 +649,7 @@ static const ui_vector_event_t ui_events_20[] = {
     {700u, "NAV", 2, 0, 0},
     {800u, "NAV", 6, 0, 0},
 };
-static const char *const ui_expected_20[] = {
+static const char *const ui_expected_21[] = {
     "t=0 ev=HB mode=normal link=ok bus=ok lo=0 lk=0 scr=0 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=100 ev=NAV mode=normal link=ok bus=ok lo=0 lk=0 scr=7 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
     "t=200 ev=DOWN mode=normal link=ok bus=ok lo=0 lk=0 scr=7 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=lang:1",
@@ -639,7 +662,7 @@ static const char *const ui_expected_20[] = {
     "t=800 ev=NAV mode=normal link=ok bus=ok lo=0 lk=0 scr=6 al=000 un=000 arm=0 stop=00 hold=- ban=normal caps=0e05 fx=-",
 };
 
-#define UI_VECTOR_SCENARIO_COUNT 21
+#define UI_VECTOR_SCENARIO_COUNT 22
 static const ui_vector_scenario_t ui_vector_scenarios[UI_VECTOR_SCENARIO_COUNT] = {
     {"boot_without_jetson_goes_degraded", {1500u, 5000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 9u, ui_events_0, ui_expected_0},
     {"normal_session", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 20u, ui_events_1, ui_expected_1},
@@ -648,20 +671,21 @@ static const ui_vector_scenario_t ui_vector_scenarios[UI_VECTOR_SCENARIO_COUNT] 
     {"can_errors_rise_to_bus_off", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 11u, ui_events_4, ui_expected_4},
     {"stop_while_moving", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 11u, ui_events_5, ui_expected_5},
     {"stop_is_never_confirmed", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 7u, ui_events_6, ui_expected_6},
-    {"listen_only_refuses_everything_but_stop", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 21u, ui_events_7, ui_expected_7},
-    {"release_needs_a_long_press", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 11u, ui_events_8, ui_expected_8},
-    {"degraded_release_refused_by_default", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 7u, ui_events_9, ui_expected_9},
-    {"degraded_release_switch_on", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 1u, 0u, 0u, 3u, 30000u, 120000u}, 10u, ui_events_10, ui_expected_10},
-    {"degraded_motion_switch_on", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 1u, 0u, 3u, 30000u, 120000u}, 5u, ui_events_11, ui_expected_11},
-    {"zone_verdicts_of_the_jetson", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 18u, ui_events_12, ui_expected_12},
-    {"jog_arming_expires", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 15u, ui_events_13, ui_expected_13},
-    {"worst_case_everything_fails", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 11u, ui_events_14, ui_expected_14},
-    {"pin_locks_commands_but_never_stop", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 1u, 3u, 30000u, 120000u}, 16u, ui_events_15, ui_expected_15},
-    {"pin_lockout_and_idle_relock", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 1u, 3u, 3000u, 5000u}, 16u, ui_events_16, ui_expected_16},
-    {"pin_is_off_by_default", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 5u, ui_events_17, ui_expected_17},
-    {"leaving_listen_only_needs_the_pin", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 1u, 3u, 30000u, 5000u}, 16u, ui_events_18, ui_expected_18},
-    {"pin_failures_survive_a_restart", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 1u, 3u, 3000u, 120000u}, 10u, ui_events_19, ui_expected_19},
-    {"settings_and_navigation", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 10u, ui_events_20, ui_expected_20},
+    {"a_not_latched_reading_does_not_answer_stop", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 9u, ui_events_7, ui_expected_7},
+    {"listen_only_refuses_everything_but_stop", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 21u, ui_events_8, ui_expected_8},
+    {"release_needs_a_long_press", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 11u, ui_events_9, ui_expected_9},
+    {"degraded_release_refused_by_default", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 7u, ui_events_10, ui_expected_10},
+    {"degraded_release_switch_on", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 1u, 0u, 0u, 3u, 30000u, 120000u}, 10u, ui_events_11, ui_expected_11},
+    {"degraded_motion_switch_on", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 1u, 0u, 3u, 30000u, 120000u}, 5u, ui_events_12, ui_expected_12},
+    {"zone_verdicts_of_the_jetson", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 18u, ui_events_13, ui_expected_13},
+    {"jog_arming_expires", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 15u, ui_events_14, ui_expected_14},
+    {"worst_case_everything_fails", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 11u, ui_events_15, ui_expected_15},
+    {"pin_locks_commands_but_never_stop", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 1u, 3u, 30000u, 120000u}, 16u, ui_events_16, ui_expected_16},
+    {"pin_lockout_and_idle_relock", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 1u, 3u, 3000u, 5000u}, 16u, ui_events_17, ui_expected_17},
+    {"pin_is_off_by_default", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 5u, ui_events_18, ui_expected_18},
+    {"leaving_listen_only_needs_the_pin", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 1u, 3u, 30000u, 5000u}, 16u, ui_events_19, ui_expected_19},
+    {"pin_failures_survive_a_restart", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 1u, 3u, 3000u, 120000u}, 10u, ui_events_20, ui_expected_20},
+    {"settings_and_navigation", {1500u, 90000u, 5u, 500u, 1000u, 1500u, 1500u, 10000u, 96u, 0u, 0u, 0u, 3u, 30000u, 120000u}, 10u, ui_events_21, ui_expected_21},
 };
 
 #endif /* UI_CORE_VECTORS_H */

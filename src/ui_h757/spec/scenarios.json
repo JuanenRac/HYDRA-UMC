@@ -45,6 +45,12 @@
       "events": ["0 HB 0", "100 DOWN stop", "200 HB 0", "700 TICK", "1500 HB 0", "2000 ESTOP 1", "2100 HB 0"]
     },
     {
+      "name": "a_not_latched_reading_does_not_answer_stop",
+      "note": "STOP is touched and the brain keeps reading not latched, as the task hands it over on every pass: the wait is not cleared and the banner says not to rely on it.",
+      "cfg": {},
+      "events": ["0 HB 0", "100 DOWN stop", "105 ESTOP 0", "200 HB 0", "700 ESTOP 0", "1500 HB 0", "2000 ESTOP 1", "2100 HB 0", "2200 ESTOP 0"]
+    },
+    {
       "name": "listen_only_refuses_everything_but_stop",
       "note": "Listen-only on: the jog and the release are refused with their reason, STOP still goes out; leaving it needs a long press and a short touch does nothing.",
       "cfg": {},

@@ -278,8 +278,9 @@ static void install(uint32_t major, uint32_t minor, uint32_t patch_field)
     m.version_minor = minor;
     m.version_patch = patch_field;
     m.size = 1024;
-    m.crc32 = 0x12345678UL;
-    memset(m.sha256, 0x77, sizeof(m.sha256));
+    memset(flash_mem + (MAIN_APP_ADDR - FLASH_BASE_ADDR), 0xA5, 4096);   /* a healthy application: its metadata says what is there */
+    m.crc32 = crc_of(flash_mem + (MAIN_APP_ADDR - FLASH_BASE_ADDR), m.size);
+    sha256_prefixed_flash_region(NULL, 0, MAIN_APP_ADDR, m.size, m.sha256);
     m.counter = installed_counter;
     MetaRecord_t record;
     memset(&record, 0, sizeof(record));
@@ -287,7 +288,6 @@ static void install(uint32_t major, uint32_t minor, uint32_t patch_field)
     record.meta = m;
     record.crc = meta_record_crc(&record);
     memcpy(flash_mem + (METADATA_ADDR - FLASH_BASE_ADDR), &record, sizeof(record));
-    memset(flash_mem + (MAIN_APP_ADDR - FLASH_BASE_ADDR), 0xA5, 4096);
 }
 
 static FirmwareMetadata_t metadata(void)
@@ -575,6 +575,13 @@ static void test_the_patch_counts_in_the_anti_rollback(void)
     Update same = make_update((ImageVersion_t){0, 1, 8}, 4, 512);
     CHECK(run_update(&same, none, none, 0) == VERIFY_FAIL_REASON_ROLLBACK, "the same version is not newer");
     free_update(&same);
+
+    reset_world();
+    install(0, 1, 8);
+    flash_mem[MAIN_APP_ADDR - FLASH_BASE_ADDR + 100] ^= 0x40u;   /* the application no longer matches its metadata */
+    Update repair = make_update((ImageVersion_t){0, 1, 8}, 4, 512);
+    CHECK(run_update(&repair, none, none, 0) == 0, "the same version repairs a damaged application");
+    free_update(&repair);
 
     reset_world();
     install(0, 1, 8);

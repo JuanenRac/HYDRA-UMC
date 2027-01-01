@@ -25,7 +25,7 @@ from pathlib import Path
 
 from .http_service import serve
 from .telemetry_publisher import CounterPublisher, parse_target
-from .transport import open_spi_transport
+from .transport import DEFAULT_READY_TIMEOUT_SECONDS, open_spi_transport
 from .zones_heartbeat import ZonesHeartbeat, fetch_state
 
 COLLECTOR_TOKEN_ENV = "HYDRA_UMC_SPI_BRIDGE_COLLECTOR_TOKEN"
@@ -115,6 +115,7 @@ def make_parser() -> argparse.ArgumentParser:
     run.add_argument("--gpio-chip", required=True)
     run.add_argument("--gpio-line", type=int, required=True)
     run.add_argument("--spi-speed-hz", type=int, default=10_000_000)
+    run.add_argument("--ready-timeout", type=float, default=DEFAULT_READY_TIMEOUT_SECONDS, help="longest wait for HYDRA_DATA_READY after a transfer, in seconds (0 does not wait)")
     run.add_argument("--hmac-key-file", required=True)
     run.add_argument("--host", default="127.0.0.1")
     run.add_argument("--token-file", help="file with the token every caller must send (or HYDRA_UMC_SPI_BRIDGE_TOKEN / _FILE); without one nothing can be flashed or erased, and only 127.0.0.1 can be listened on")
@@ -138,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
     try:
         key = read_hmac_key(args.hmac_key_file)
-        transport = open_spi_transport(args.spi_device, args.gpio_chip, args.gpio_line, spi_speed_hz=args.spi_speed_hz)
+        transport = open_spi_transport(args.spi_device, args.gpio_chip, args.gpio_line, spi_speed_hz=args.spi_speed_hz, ready_timeout_seconds=args.ready_timeout)
         bus_lock = threading.Lock()
         publisher = build_publisher(args, transport, bus_lock, dict(os.environ))
         heartbeat = build_zones_heartbeat(args, transport, bus_lock, dict(os.environ))

@@ -41,7 +41,7 @@ static uint32_t last_heartbeat_tick = 0 - 1000;
 
 static void DispatchCommand(uint8_t ofs, uint8_t *data, uint8_t dlc) {
     if (ofs == OFS_QUERY_VERSION) {
-        HandleVersionQuery();
+        HandleVersionQuery((uint8_t)(dlc >= 1 && data[0] == 1));
     } else if (ofs == OFS_QUERY_ERROR_COUNTERS) {
         HandleErrorCounterQuery();
     } else if (ofs == OFS_BACKUP_READ_REQUEST) {
@@ -170,6 +170,7 @@ int main(void) {
     }
 
     CAN_SendStatus(STATUS_LISTENING);
+    uint8_t update_session = 0;   // an accepted update that has not been settled yet (boot_decision.h)
     while (1) {
         HAL_IWDG_Refresh(&hiwdg);
         IpcMessage cmd;
@@ -204,6 +205,11 @@ int main(void) {
             update_in_progress = 0;
             update_failed = 0;
             CAN_SendStatus(STATUS_LISTENING);
+        }
+
+        // An update that did not happen gives the board back to its application, when that is still good.
+        if (BootDecision_GiveBack(&update_session, update_in_progress, update_failed, HAL_GetTick() - update_last_activity_tick) && ApplicationIsValid()) {
+            NVIC_SystemReset();
         }
     }
 }

@@ -123,10 +123,19 @@ static UiGlueConfig good_config(void)
     return c;
 }
 
+static unsigned points_seen;
+static int point_x, point_y;
+static void l_point(int x, int y, int pressed)
+{
+    points_seen += pressed ? 1u : 0u;
+    point_x = x;
+    point_y = y;
+}
+
 static UiGlueOps good_ops(void)
 {
     UiGlueOps o;
-    o.lib_handler = l_handler; o.lib_tick = l_tick; o.lib_flush_ready = l_ready; o.dma_copy = l_dma; o.ctx = 0;
+    o.lib_handler = l_handler; o.lib_tick = l_tick; o.lib_flush_ready = l_ready; o.dma_copy = l_dma; o.ctx = 0; o.touch_point = 0;
     return o;
 }
 
@@ -270,6 +279,20 @@ static void test_touch(void)
     touch_frame(1u, 7u, 9u);
     s = UiGlue_Touch(&g, 1070u);
     CHECK(s.pressed == 1u && s.x == 7u && s.y == 9u, "and the controller is read again at once when it is fine");
+
+    /* a second finger reaches the fast path while the first one rests on the glass */
+    o.touch_point = l_point;
+    points_seen = 0u;
+    (void)UiGlue_Start(&g, &c, &o, 1000u);
+    touch_frame(2u, 100u, 50u);
+    regs[GT911_REG_POINT0 + 8 + 1] = (uint8_t)(1100u & 0xFFu);
+    regs[GT911_REG_POINT0 + 8 + 2] = (uint8_t)(1100u >> 8);
+    regs[GT911_REG_POINT0 + 8 + 3] = (uint8_t)(650u & 0xFFu);
+    regs[GT911_REG_POINT0 + 8 + 4] = (uint8_t)(650u >> 8);
+    s = UiGlue_Touch(&g, 1010u);
+    CHECK(s.x == 100u && points_seen == 2u && point_x == 1100 && point_y == 650, "every point of the frame is handed over");
+    (void)UiGlue_Touch(&g, 1020u);
+    CHECK(points_seen == 2u, "no new frame hands over nothing");
 
     /* no controller at start: the display works without touch */
     reset_doubles();

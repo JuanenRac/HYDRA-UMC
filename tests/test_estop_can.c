@@ -204,6 +204,34 @@ static void test_brain_trip_then_epoch_and_release(void)
     CHECK(all_ready(&bus) && bus.brain.release_state == ESTOP_RELEASE_DONE, "second release acknowledged");
 }
 
+static void test_a_board_that_latches_on_its_own_stops_the_stack(void)
+{
+    Bus bus;
+    bus_start(&bus, 0x0F);
+    bus_run(&bus, 50);
+    CHECK(EstopBrain_RequestRelease(&bus.brain, bus.now, 0x0F) == 1, "release");
+    bus_run(&bus, 5);
+    CHECK(bus.brain.tripped == 0 && bus.brain.latched_mask == 0, "running, no board latched");
+    uint8_t state[4];
+    EstopNode_OnBusOff(&bus.nodes[3]); /* the board of slot 3 latches alone and says so */
+    EstopNode_BuildState(&bus.nodes[3], state);
+    EstopBrain_OnSlotState(&bus.brain, 3, state, 4);
+    CHECK(bus.brain.latched_mask == 0x08, "the brain keeps what the board said");
+    bus_run(&bus, 3);
+    CHECK(bus.brain.tripped == 1 && bus.brain.reason == ESTOP_REASON_CONTROLLER, "and stops the stack");
+    CHECK(all_latched(&bus), "every board is stopped");
+    bus_run(&bus, 50);
+    CHECK(EstopBrain_RequestRelease(&bus.brain, bus.now, 0x0F) == 1, "the release can be asked for");
+    bus_run(&bus, 5);
+    CHECK(bus.brain.tripped == 0 && all_ready(&bus) && bus.brain.latched_mask == 0, "and brings the board back");
+
+    /* a board that the release did not wait for does not stop the others */
+    EstopNode_BuildState(&bus.nodes[5], state);
+    EstopBrain_OnSlotState(&bus.brain, 5, state, 4);
+    bus_run(&bus, 3);
+    CHECK(bus.brain.latched_mask == 0x20 && bus.brain.tripped == 0, "a board outside the release is only noted");
+}
+
 static void test_brain_release_fails_when_a_board_does_not_answer(void)
 {
     Bus bus;
@@ -311,6 +339,7 @@ int main(void)
 #ifdef ESTOP_TEST_BRAIN
     test_brain_power_up_and_release();
     test_brain_trip_then_epoch_and_release();
+    test_a_board_that_latches_on_its_own_stops_the_stack();
     test_brain_release_fails_when_a_board_does_not_answer();
     test_brain_hears_a_trip_and_a_malformed_frame();
     test_brain_trip_during_release_cancels_it();

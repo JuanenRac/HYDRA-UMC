@@ -36,11 +36,11 @@ static int32_t meta_region_newest(uint32_t base, uint32_t *generation_out) {
     int32_t best = -1;
     uint32_t best_generation = 0;
     for (uint32_t i = 0; i < META_RECORD_SLOTS; i++) {
-        const MetaRecord_t *record = meta_slot_in(base, i);
-        if (!meta_slot_valid(record)) continue;
-        if (best < 0 || record->generation > best_generation) {
+        MetaRecord_t record;
+        if (!meta_load_valid(meta_slot_in(base, i), &record)) continue;
+        if (best < 0 || record.generation > best_generation) {
             best = (int32_t)i;
-            best_generation = record->generation;
+            best_generation = record.generation;
         }
     }
     *generation_out = best_generation;
@@ -50,7 +50,7 @@ static int32_t meta_region_newest(uint32_t base, uint32_t *generation_out) {
 // The first slot of a region that is blank, or META_RECORD_SLOTS when there is none.
 static uint32_t meta_region_first_blank(uint32_t base) {
     for (uint32_t i = 0; i < META_RECORD_SLOTS; i++) {
-        if (meta_slot_blank(meta_slot_in(base, i))) return i;
+        if (meta_load_blank(meta_slot_in(base, i))) return i;
     }
     return META_RECORD_SLOTS;
 }
@@ -58,7 +58,7 @@ static uint32_t meta_region_first_blank(uint32_t base) {
 // 1 when every byte of the region's records is the erased value (the bytes after the last record are not looked at: nothing writes there).
 static uint8_t meta_region_is_blank(uint32_t base) {
     for (uint32_t i = 0; i < META_RECORD_SLOTS; i++) {
-        if (!meta_slot_blank(meta_slot_in(base, i))) return 0;
+        if (!meta_load_blank(meta_slot_in(base, i))) return 0;
     }
     return 1;
 }
@@ -88,7 +88,12 @@ uint8_t Metadata_Read(FirmwareMetadata_t *out) {
         memset(out, 0, sizeof(*out));
         return 0;
     }
-    memcpy(out, &meta_slot_in(base, (uint32_t)index)->meta, sizeof(*out));
+    MetaRecord_t record;
+    if (!meta_load_valid(meta_slot_in(base, (uint32_t)index), &record)) {
+        memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    *out = record.meta;
     return 1;
 }
 
@@ -99,9 +104,9 @@ uint8_t Metadata_EraseAndWrite(const FirmwareMetadata_t *meta) {
     uint32_t latest_generation = 0;
     int32_t latest_index = -1;
     if (meta_find_newest_region(&base, &latest_index, &latest_generation)) {
-        const MetaRecord_t *latest = meta_slot_in(base, (uint32_t)latest_index);
+        MetaRecord_t latest;
         // Skip the write entirely if the log already ends with exactly this state - the sector has the same endurance as any other.
-        if (memcmp(&latest->meta, meta, sizeof(*meta)) == 0) return 1;
+        if (meta_load_valid(meta_slot_in(base, (uint32_t)latest_index), &latest) && memcmp(&latest.meta, meta, sizeof(*meta)) == 0) return 1;
         generation = latest_generation + 1u;
     }
     uint32_t slot = meta_region_first_blank(base);

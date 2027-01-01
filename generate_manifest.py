@@ -222,7 +222,7 @@ def manifest_header():
         },
         "notes": [
             "This indexes 6 INDEPENDENT components across 2 chips (STM32G474RET6 "
-            "Robot Controller Board; STM32H745ZIT6 Kinematic Brain, 2 cores each "
+            "Robot Controller Board; STM32H757XIH6 Kinematic Brain, 2 cores each "
             "with their own bootloader+application) - version_code is only "
             "meaningful compared against an EARLIER manifest's own value for that "
             "exact same component key. Comparing version_code ACROSS different "
@@ -268,10 +268,10 @@ def manifest_header():
 RELEASE_COMPONENTS = (
     ("g474_bootloader", "RCB_BOOTLOADER", "Robot Controller Board Bootloader", "STM32G474RET6", "0x47343031", "0x08000000", 32 * 1024),
     ("g474_application", "RCB_APP", "Robot Controller Board Application", "STM32G474RET6", "0x47343031", "0x08009000", 236 * 1024),
-    ("h745_cm7_bootloader", "KB_CM7_BOOTLOADER", "Kinematic Brain Bootloader (CM7)", "STM32H745ZIT6 (CM7)", "0x48374337", "0x08000000", 128 * 1024),
-    ("h745_cm7_application", "KB_CM7_APP", "Kinematic Brain Application (CM7)", "STM32H745ZIT6 (CM7)", "0x48374337", "0x08040000", None),
-    ("h745_cm4_bootloader", "KB_CM4_BOOTLOADER", "Kinematic Brain Bootloader (CM4)", "STM32H745ZIT6 (CM4)", "0x48374334", "0x08100000", 128 * 1024),
-    ("h745_cm4_application", "KB_CM4_APP", "Kinematic Brain Application (CM4)", "STM32H745ZIT6 (CM4)", "0x48374334", "0x08140000", None),
+    ("h745_cm7_bootloader", "KB_CM7_BOOTLOADER", "Kinematic Brain Bootloader (CM7)", "STM32H757XIH6 (CM7)", "0x48374337", "0x08000000", 128 * 1024),
+    ("h745_cm7_application", "KB_CM7_APP", "Kinematic Brain Application (CM7)", "STM32H757XIH6 (CM7)", "0x48374337", "0x08040000", None),
+    ("h745_cm4_bootloader", "KB_CM4_BOOTLOADER", "Kinematic Brain Bootloader (CM4)", "STM32H757XIH6 (CM4)", "0x48374334", "0x08100000", 128 * 1024),
+    ("h745_cm4_application", "KB_CM4_APP", "Kinematic Brain Application (CM4)", "STM32H757XIH6 (CM4)", "0x48374334", "0x08140000", None),
 )
 
 
@@ -360,19 +360,19 @@ def main():
             ),
             "h745_cm7_bootloader": component(
                 fw_out, "HYDRA_KB_CM7_BOOTLOADER", "Kinematic Brain Bootloader (CM7)",
-                "STM32H745ZIT6 (CM7)", cm7_hwid, cm7_boot_ver, "0x08000000", 128 * 1024, CM7_RAM,
+                "STM32H757XIH6 (CM7)", cm7_hwid, cm7_boot_ver, "0x08000000", 128 * 1024, CM7_RAM,
             ),
             "h745_cm7_application": component(
                 fw_out, "HYDRA_KB_CM7_APP", "Kinematic Brain Application (CM7)",
-                "STM32H745ZIT6 (CM7)", cm7_hwid, cm7_app_ver, "0x08040000", kb_app_region_bytes(), CM7_RAM,
+                "STM32H757XIH6 (CM7)", cm7_hwid, cm7_app_ver, "0x08040000", kb_app_region_bytes(), CM7_RAM,
             ),
             "h745_cm4_bootloader": component(
                 fw_out, "HYDRA_KB_CM4_BOOTLOADER", "Kinematic Brain Bootloader (CM4)",
-                "STM32H745ZIT6 (CM4)", cm4_hwid, cm4_boot_ver, "0x08100000", 128 * 1024, CM4_RAM,
+                "STM32H757XIH6 (CM4)", cm4_hwid, cm4_boot_ver, "0x08100000", 128 * 1024, CM4_RAM,
             ),
             "h745_cm4_application": component(
                 fw_out, "HYDRA_KB_CM4_APP", "Kinematic Brain Application (CM4)",
-                "STM32H745ZIT6 (CM4)", cm4_hwid, cm4_app_ver, "0x08140000", kb_app_region_bytes(), CM4_RAM,
+                "STM32H757XIH6 (CM4)", cm4_hwid, cm4_app_ver, "0x08140000", kb_app_region_bytes(), CM4_RAM,
             ),
         },
     }

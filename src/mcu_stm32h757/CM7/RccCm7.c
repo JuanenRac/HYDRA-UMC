@@ -24,19 +24,13 @@
 #define RCCM7_PWR_D3CR_VOS1 (3UL << 14)
 #define RCCM7_PWR_D3CR_VOSRDY (1UL << 13)
 
-/* the wait states and the programming delay the flash needs for a bus clock at the voltage scale 1 (the same number goes to both fields) */
-static uint32_t RccCm7_WaitStates(uint32_t hclk_hz)
-{
-    if (hclk_hz <= 70000000UL) return 0UL;
-    if (hclk_hz <= 140000000UL) return 1UL;
-    if (hclk_hz <= 210000000UL) return 2UL;
-    return 3UL;
-}
+#include "flash_wait.h"
 
+/* the wait states and the programming delay the flash needs for a bus clock at the voltage scale 1 (the same number goes to both fields) */
 static void RccCm7_FlashLatency(void *ctx, uint32_t hclk_hz)
 {
     (void)ctx;
-    uint32_t ws = RccCm7_WaitStates(hclk_hz);
+    uint32_t ws = FlashWait_States(hclk_hz, 0u);
     FLASH->ACR = (FLASH->ACR & ~RCCM7_FLASH_ACR_FIELDS) | ws | (ws << 4);
 }
 

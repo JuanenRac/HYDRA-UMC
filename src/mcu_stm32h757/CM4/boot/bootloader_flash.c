@@ -193,11 +193,11 @@ static int32_t meta_find_newest(void) {
     int32_t best = -1;
     uint32_t best_generation = 0;
     for (uint32_t i = 0; i < META_RECORD_SLOTS; i++) {
-        const MetaRecord_t *record = meta_slot(i);
-        if (!meta_slot_valid(record)) continue;
-        if (best < 0 || record->generation > best_generation) {
+        MetaRecord_t record;
+        if (!meta_load_valid(meta_slot(i), &record)) continue;
+        if (best < 0 || record.generation > best_generation) {
             best = (int32_t)i;
-            best_generation = record->generation;
+            best_generation = record.generation;
         }
     }
     return best;
@@ -209,7 +209,12 @@ uint8_t Metadata_Read(FirmwareMetadata_t *out) {
         memset(out, 0, sizeof(*out));
         return 0;
     }
-    memcpy(out, &meta_slot((uint32_t)newest)->meta, sizeof(*out));
+    MetaRecord_t record;
+    if (!meta_load_valid(meta_slot((uint32_t)newest), &record)) {
+        memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    *out = record.meta;
     return 1;
 }
 
@@ -220,14 +225,16 @@ uint8_t Metadata_EraseAndWrite(const FirmwareMetadata_t *meta) {
     uint32_t generation = 1;
     int32_t newest = meta_find_newest();
     if (newest >= 0) {
-        const MetaRecord_t *latest = meta_slot((uint32_t)newest);
+        MetaRecord_t latest;
         // Skip the write entirely if the log already ends with exactly this state - the sector has the same endurance as any other.
-        if (memcmp(&latest->meta, meta, sizeof(*meta)) == 0) return 1;
-        generation = latest->generation + 1u;
+        if (meta_load_valid(meta_slot((uint32_t)newest), &latest)) {
+            if (memcmp(&latest.meta, meta, sizeof(*meta)) == 0) return 1;
+            generation = latest.generation + 1u;
+        }
     }
     uint32_t slot = META_RECORD_SLOTS;
     for (uint32_t i = 0; i < META_RECORD_SLOTS; i++) {
-        if (meta_slot_blank(meta_slot(i))) {
+        if (meta_load_blank(meta_slot(i))) {
             slot = i;
             break;
         }

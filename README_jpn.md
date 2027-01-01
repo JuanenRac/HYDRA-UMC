@@ -19,7 +19,7 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Hardware-CERN%20OHL--S-orange.svg" alt="Hardware">
   <img src="https://img.shields.io/badge/Language-C11-00599C.svg" alt="Language">
   <img src="https://img.shields.io/badge/Platform-STM32H757-003551.svg" alt="Platform">
-  <img src="https://img.shields.io/badge/Tests-1781%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1793%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.3.8-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-FFB020.svg" alt="Maturity">
 </p>
@@ -40,10 +40,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | バージョン | `0.3.8` |
 | 成熟度 | 足場段階 |
-| テスト | 1781 (`python -m unittest discover -s tests -p 'test_*.py'`) |
+| テスト | 1793 (`python -m unittest discover -s tests -p 'test_*.py'`) |
 | 技術 | STM32H757 (dual-core) / STM32G474 / FreeRTOS (AMP) / FDCAN in classic mode with no FD frames / SWD/JTAG |
 | 対象 | マイコン基板（ファームウェア）。ビルドは PC で行います |
-| 実機での確認 | 実機で日常的に使用：この README の正直さの確認に、どこで使っているかが書かれています |
+| 実機での確認 | ベンチ環境で動作：この README の正直さの確認に、どの部分が実機で動いたかが書かれています |
 
 **移動：** [概要](#-概要) · [アーキテクチャ](#-アーキテクチャ) · [機能](#-機能) · [セキュリティと安全](#-セキュリティと安全) · [インターフェース](#-インターフェース) · [設定](#-設定) · [クイックスタート](#-クイックスタート) · [テスト](#-テスト) · [トラブルシューティング](#-トラブルシューティング) · [リポジトリの構成](#-リポジトリの構成) · [関連プロジェクト](#-関連プロジェクト)
 
@@ -56,8 +56,8 @@ GPL-3.0-or-later - see LICENSE
 | 領域 | 状態 | ここでの意味 |
 |---|---|---|
 | ソフトウェア | 🟠 | 構造と最初の部品のみで、作業の大部分はこれからです |
-| テスト | 🟡 | 自動テスト 1781 件。変更のたびに実行されます |
-| 実機 | 🟡 | 実機で日常的に使用：この README の正直さの確認に、どこで使っているかが書かれています |
+| テスト | 🟡 | 自動テスト 1793 件。変更のたびに実行されます |
+| 実機 | 🟡 | ベンチ環境で動作：この README の正直さの確認に、どの部分が実機で動いたかが書かれています |
 | ドキュメント | 🟡 | 8 言語の README。変更のたびにマニフェストと照合されます |
 
 ## 🎯 概要
@@ -224,7 +224,7 @@ python -m unittest discover -s tests -p 'test_*.py'  # the Python tests of the f
 
 ## 🧪 テスト
 
-`python -m unittest discover -s tests -p 'test_*.py'` で自動テスト 1781 件を実行します。 この件数は、ファームウェアのソース、署名付きイメージヘッダー、CAN 識別子のテストと、CM5 の SPI ブリッジのテストを合わせたものです（SPI ブリッジ側は別に `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` と `-s src/cm5_host/spi_bridge/tests` で実行します）。ブートローダーとリレーの C ロジックは、`tools/build_firmware.py` のステップ 1b で通常のホスト C コンパイラーでビルドする別のプログラム群がさらに検査します。どれも基板を必要としません。
+`python -m unittest discover -s tests -p 'test_*.py'` で自動テスト 1793 件を実行します。 この件数は、ファームウェアのソース、署名付きイメージヘッダー、CAN 識別子のテストと、CM5 の SPI ブリッジのテストを合わせたものです（SPI ブリッジ側は別に `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` と `-s src/cm5_host/spi_bridge/tests` で実行します）。ブートローダーとリレーの C ロジックは、`tools/build_firmware.py` のステップ 1b で通常のホスト C コンパイラーでビルドする別のプログラム群がさらに検査します。どれも基板を必要としません。
 
 CI は `HYDRA_UMC_CI=1 python tools/ci_validate.py` を実行し、マニフェスト、文書、8 つの README、図を検査します。
 
@@ -295,7 +295,7 @@ HYDRA-UMC/
 
 ## 🗺️ ロードマップと既知の制限
 
-現時点で存在するのは、3 つのブートローダー、CM4 と G474 の通信アプリケーション、CM5 側の SPI ブリッジだけで、仕様の残りは設計です。独自基板は実装も試験もされておらず、2 つの基板フォルダーにはまだ回路図がなく、アプリケーションは動作・ビジョン・リレーのファームウェアではなく、ピンを切り替えるだけの FreeRTOS スモークテストです。ブートローダーとブリッジはホストコンピューターで試験し、実チップでは一度も試していません。
+現時点で存在するのは、3 つのブートローダー、CM4 と G474 の通信アプリケーション、CM5 側の SPI ブリッジだけで、仕様の残りは設計です。独自基板は実装も試験もされておらず、2 つの基板フォルダーにはまだ回路図がなく、アプリケーションは動作・ビジョン・リレーのファームウェアではなく、ピンを切り替えるだけの FreeRTOS スモークテストです。ブートローダーとブリッジはホストコンピューターで試験しています。ファームウェアは Nucleo/G474 ボードを使ってベンチで試しましたが、この設計の基板は一枚も実装していません。
 
 ## 🌍 言語
 

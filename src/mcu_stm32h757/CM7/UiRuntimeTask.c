@@ -129,6 +129,7 @@ UiRuntimeTaskStatus UiRuntimeTask_Init(const UiRuntimeTaskConfig *cfg)
     if (g_cfg.ui == NULL) g_cfg.ui = &UI_CONFIG_DEFAULT;
     g_stop_found = UiRuntimeTask_FindStop();
     if (!g_stop_found) return URT_E_CONFIG;
+    if (!g_cfg.stop_touch_wired) return URT_E_NO_TOUCH;
 
     ui_pin_ports_t pin_ports;
     if (g_cfg.fram_bus != NULL) {

@@ -301,8 +301,9 @@ class State:
         elif name == "ESTOP":
             if args[0] and not self.latched:
                 self.latched_since = self.now
+            if args[0] or self.latched:  # "not latched" answers a STOP only after a latch that was seen
+                self.stop_pending = False
             self.latched = bool(args[0])
-            self.stop_pending = False
         elif name == "MOTION":
             self.moving = bool(args[0])
         elif name == "NAV":

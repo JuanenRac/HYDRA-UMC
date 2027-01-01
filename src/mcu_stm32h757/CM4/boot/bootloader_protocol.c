@@ -24,7 +24,9 @@
 #include "update_verify.h"
 #include "readout_gate.h" // read-out protection gate for the read-back (off by default)
 #include "bootloader_trust.h"
+#include "flash_ecc.h"   // flash a power cut left unreadable
 #include "dlc_to_fdcan_data_length.h"
+#include "boot_relay_wait.h" // which frame of a slot answers a relayed frame
 #include "ipc_mailbox.h"
 #include "ipc_hal.h"   // the operations on the mailbox (ipc_link.h) over the hardware semaphores
 
@@ -82,7 +84,8 @@ void CAN_SendHeartbeat(uint8_t status, uint8_t progress_percent) {
     StashResponse(OFS_HEARTBEAT, d, 2);
 }
 
-void HandleVersionQuery(void) {
+// The single pending-response buffer holds one frame, so the query says which one it wants: payload byte 0 = 1 asks for OFS_BOOTLOADER_VERSION.
+void HandleVersionQuery(uint8_t bootloader_frame_wanted) {
     FirmwareMetadata_t meta;
     uint8_t have_meta = Metadata_Read(&meta);
     uint32_t hw_id = have_meta ? meta.hardware_id : 0;
@@ -95,13 +98,13 @@ void HandleVersionQuery(void) {
     d[3] = (uint8_t)(hw_id >> 8);  d[4] = (uint8_t)(hw_id);
     d[5] = (uint8_t)(ver_major >> 8); d[6] = (uint8_t)(ver_major);
     d[7] = ver_minor;
-    StashResponse(OFS_VERSION_RESPONSE, d, 8);
-    // NOTE: unlike every other tier's HandleVersionQuery, this doesn't
-    // ALSO send a separate OFS_BOOTLOADER_VERSION frame right after - the
-    // single-slot pending-response buffer above only holds one frame at a
-    // time, and the next SPI1 transaction is what drains it. A caller
-    // wanting the bootloader version specifically should query it as its
-    // own SPI1 transaction rather than expect two responses to one.
+    if (!bootloader_frame_wanted) {
+        StashResponse(OFS_VERSION_RESPONSE, d, 8);
+        return;
+    }
+    uint16_t ver_patch = have_meta ? METADATA_PATCH(meta) : 0;
+    uint8_t d2[5] = {BOOTLOADER_VERSION_MAJOR, BOOTLOADER_VERSION_MINOR, BOOTLOADER_VERSION_PATCH, (uint8_t)(ver_patch >> 8), (uint8_t)(ver_patch)};
+    StashResponse(OFS_BOOTLOADER_VERSION, d2, 5);
 }
 
 void HandleErrorCounterQuery(void) {
@@ -118,9 +121,25 @@ static uint8_t StackPointerInValidRAM(uint32_t sp) {
     return (sp >= D2_AHBSRAM_BASE + 0x400UL && sp <= D2_AHBSRAM_BASE + 0x48000UL); // 0x30000000, the RAM the app links against - not the 0x10000000 alias
 }
 
+// 1 when the application in flash is the one the metadata describes (size, CRC-32 and SHA-256).
+static uint8_t ApplicationMatchesMetadata(const FirmwareMetadata_t *meta) {
+    if (meta->size == 0 || meta->size > APP_MAX_SIZE) return 0;
+    if (!FlashEcc_Readable((const void*)MAIN_APP_ADDR, meta->size)) return 0;   // not readable is not valid
+
+    uint32_t crc = 0xFFFFFFFFUL;
+    crc = CRC32_Update(crc, (const uint8_t*)MAIN_APP_ADDR, meta->size);
+    crc = CRC32_Finalize(crc);
+    if (crc != meta->crc32) return 0;
+
+    uint8_t actual_digest[32];
+    sha256_prefixed_flash_region(NULL, 0, MAIN_APP_ADDR, meta->size, actual_digest);
+    return digest_constant_time_compare(actual_digest, meta->sha256, 32);
+}
+
 uint8_t ApplicationIsValid(void) {
     FirmwareMetadata_t meta;
     if (!Metadata_Read(&meta)) {
+        if (!FlashEcc_Readable((const void*)MAIN_APP_ADDR, APP_MAX_SIZE)) return 0;   // a cut write may have left words that fault when read
         uint32_t app_stack = *(volatile uint32_t*)MAIN_APP_ADDR;
         if (!StackPointerInValidRAM(app_stack)) return 0;
 
@@ -154,16 +173,7 @@ uint8_t ApplicationIsValid(void) {
         meta = done;
     }
 
-    uint32_t crc = 0xFFFFFFFFUL;
-    crc = CRC32_Update(crc, (const uint8_t*)MAIN_APP_ADDR, meta.size);
-    crc = CRC32_Finalize(crc);
-    if (crc != meta.crc32) return 0;
-
-    uint8_t actual_digest[32];
-    sha256_prefixed_flash_region(NULL, 0, MAIN_APP_ADDR, meta.size, actual_digest);
-    if (!digest_constant_time_compare(actual_digest, meta.sha256, 32)) return 0;
-
-    return 1;
+    return ApplicationMatchesMetadata(&meta);
 }
 
 void JumpToApplication(void) {
@@ -240,8 +250,10 @@ static void SendNonceHalf(const uint8_t half[8]) {
 // this bootloader streaming the whole thing unprompted the way the CAN-
 // bus-based tiers do (SPI1 is master-clocked - this core cannot push data
 // the CM5 hasn't asked for by clocking a transaction).
-void HandleReadbackStart(void) {
-    static uint32_t s_offset = 0;
+// The CM5 says where it wants to read from (payload: offset, 4 bytes big-endian), so a read that was cut and started again cannot be given the
+// middle of the image as its beginning. A request without an offset answers the size (0: nothing to read). At or past the end the answer is a
+// frame of its own type with the length and the CRC32 of the whole image.
+void HandleReadbackStart(const uint8_t *data, uint8_t dlc) {
     if (update_in_progress) return;
 
     FirmwareMetadata_t meta;
@@ -263,8 +275,7 @@ void HandleReadbackStart(void) {
     if (!H7_ReadbackAllowed(FLASH->OPTSR_CUR, 1)) total_size = 0;
 #endif
 
-    if (s_offset >= total_size) {
-        s_offset = 0; // wrap - a fresh readback request after a complete pass starts over
+    if (data == NULL || dlc != 4) {
         uint8_t d[4] = {
             (uint8_t)(total_size >> 24), (uint8_t)(total_size >> 16),
             (uint8_t)(total_size >> 8), (uint8_t)(total_size)
@@ -273,11 +284,21 @@ void HandleReadbackStart(void) {
         return;
     }
 
-    uint8_t chunk_len = (uint8_t)((total_size - s_offset < 8) ? (total_size - s_offset) : 8);
+    const uint32_t offset = ((uint32_t)data[0] << 24) | ((uint32_t)data[1] << 16) | ((uint32_t)data[2] << 8) | data[3];
+    if (offset >= total_size) {
+        const uint32_t crc = total_size ? CRC32_Finalize(CRC32_Update(0xFFFFFFFFUL, (const uint8_t *)MAIN_APP_ADDR, total_size)) : 0u;
+        uint8_t d[8] = {
+            (uint8_t)(total_size >> 24), (uint8_t)(total_size >> 16), (uint8_t)(total_size >> 8), (uint8_t)(total_size),
+            (uint8_t)(crc >> 24), (uint8_t)(crc >> 16), (uint8_t)(crc >> 8), (uint8_t)(crc)
+        };
+        StashResponse(OFS_BACKUP_READ_END, d, 8);
+        return;
+    }
+
+    uint8_t chunk_len = (uint8_t)((total_size - offset < 8) ? (total_size - offset) : 8);
     uint8_t d[8] = {0};
-    memcpy(d, (const void*)(MAIN_APP_ADDR + s_offset), chunk_len);
+    memcpy(d, (const void*)(MAIN_APP_ADDR + offset), chunk_len);
     StashResponse(OFS_BACKUP_READ_RESPONSE, d, chunk_len);
-    s_offset += chunk_len;
 }
 
 
@@ -350,6 +371,7 @@ void HandleEndUpdate(uint8_t *data) {
         input.installed.major = (uint16_t)current_meta.version_major;
         input.installed.minor = (uint16_t)current_meta.version_minor;
         input.installed.patch = METADATA_PATCH(current_meta);
+        input.installed_damaged = !ApplicationMatchesMetadata(&current_meta);
     }
 
     ImageHeader2_t header;
@@ -457,7 +479,7 @@ void Relay_ToStackA(uint8_t slot, const SpiOtaFrame_t *in, SpiOtaFrame_t *out) {
     uint32_t target_id = slot_base + in->frame_type;
     // One emitter per identifier (tools/can_ids.py): the identifiers the controller board answers on, and the ones the bootloader itself transmits, are never
     // transmitted from here, whatever the CM5 asked for. A POLL_STATUS frame is the CM5 asking to be handed the next frame of the board: it puts nothing on the bus.
-    uint8_t listen_only = (in->frame_type == OFS_POLL_STATUS);
+    // listen_only: see boot_relay_wait.h.
     uint8_t transmitted_by_the_board = (in->frame_type == OFS_AXIS_STATUS_RESPONSE || in->frame_type == OFS_RELAY_RECV_RESPONSE ||
                                         in->frame_type == OFS_PAGE_ACK || in->frame_type == OFS_STATUS || in->frame_type == OFS_HEARTBEAT ||
                                         in->frame_type == OFS_VERSION_RESPONSE || in->frame_type == OFS_BOOTLOADER_VERSION ||
@@ -487,37 +509,14 @@ void Relay_ToStackA(uint8_t slot, const SpiOtaFrame_t *in, SpiOtaFrame_t *out) {
     txHeader.MessageMarker = 0;
     uint8_t txData[8] = {0};
     memcpy(txData, (const void*)in->payload, in->dlc > 8 ? 8 : in->dlc);
-    if (!listen_only && HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan1) > 0) {
-        HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &txHeader, txData);
-    }
-
     memset(out, 0, sizeof(*out));
     out->target_tier = SPI_TARGET_STACKA;
     out->target_slot = slot;
     out->frame_type = OFS_STATUS;
     out->dlc = 1;
-    out->payload[0] = STATUS_ERROR; // default if nothing comes back in time - "the slot didn't answer" IS meaningful information to relay to the CM5
-
-    uint32_t wait_start = HAL_GetTick();
-    while ((HAL_GetTick() - wait_start) < 200) { // bounded wait, well inside this core's own IWDG window
-        HAL_IWDG_Refresh(&hiwdg);
-        if (HAL_FDCAN_GetRxFifoFillLevel(&hfdcan1, FDCAN_RX_FIFO0) > 0) {
-            FDCAN_RxHeaderTypeDef rxHeader;
-            uint8_t rxData[8];
-            if (HAL_FDCAN_GetRxMessage(&hfdcan1, FDCAN_RX_FIFO0, &rxHeader, rxData) == HAL_OK) {
-                if (rxHeader.RxFrameType == FDCAN_DATA_FRAME && rxHeader.IdType == FDCAN_STANDARD_ID &&
-                    rxHeader.Identifier >= slot_base && rxHeader.Identifier < slot_base + STACKA_SLOT_WINDOW) {
-                    out->frame_type = (uint8_t)(rxHeader.Identifier - slot_base);
-                    out->dlc = (uint8_t)FdcanDataLengthToDlc(rxHeader.DataLength); // the HAL already shifted the field down
-                    memcpy(out->payload, rxData, 8);
-                    return;
-                }
-                // frame from a DIFFERENT slot (another board's own
-                // heartbeat, say) - not what this relay is waiting for,
-                // drop and keep waiting rather than misattributing it.
-            }
-        }
-    }
+    out->payload[0] = STATUS_ERROR; // default if the slot does not answer - that IS meaningful information to relay to the CM5
+    // A listen_only frame puts nothing on the bus; which frame of the slot counts as the answer, and which frames have none, is in boot_relay_wait.h.
+    BootRelay_Exchange(&hfdcan1, &hiwdg, slot_base, in, &txHeader, txData, out);
 }
 
 // -----------------------------------------------------------------------

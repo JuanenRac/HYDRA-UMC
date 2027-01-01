@@ -4,6 +4,34 @@ All notable changes to the hardware and core firmware will be documented in this
 
 ## [Unreleased]
 
+Checked with host tests and simulators only: nothing here has run on a board, and no switch that ships off is turned on.
+
+### Fixed
+
+- The stack bus of the H757 reserves the filter of the safety zones, and the CM4 application and bootloader select the FDCAN1 kernel clock before they start it.
+- The SPI bridge waits for the answer of a query and for a bootloader that is still erasing, and honours the data-ready line.
+- A CAN fault no longer stops the update of the brain over SPI; the relay waits for the answer of the slot; the CM4 bootloader keeps one answer slot for the host link.
+- A flash record with an uncorrectable ECC error is read as damaged instead of stopping the chip.
+- A damaged application can be repaired with the same version, and a new update gives up a pending copy.
+- After an update that was cut or refused, the bootloader goes back to its application by itself.
+- The NOR driver enables the clocks of its ports; the firmware build stops at a unit that does not compile.
+- The interface of the CM7 does not start without a touch controller joined to its STOP button; every touch point of a frame reaches the fast path of STOP.
+- The start-up of the CM7 has a millisecond counter that needs no interrupt, so its time-outs expire.
+- A reading of "not latched" no longer clears a STOP that was never confirmed.
+- The SPI task of the CM4 sleeps while its master is silent, so it no longer delays the stop frames.
+- The controller board watches the link to its tool head: on a bus-off it latches, restarts the link and offers the stop again.
+- The brain stops the stack when one of the released boards latches on its own.
+- The CM4 sets four flash wait states for its 240 MHz bus and reads the value back.
+- The HTTP service refuses a firmware upload that arrives cut, and finishes an update whose client went away.
+- The manifest names the chip the Kinematic Brain images are built for (STM32H757XIH6).
+- The README files (eight languages) no longer say the project is in daily use: it has been tried on a bench with Nucleo/G474 boards.
+
+### Changed
+
+- The READMEs and the project manifest state the real evidence level: tried on a bench with Nucleo/G474 boards, with no board of this design populated.
+- The version answer carries the patch number: the bootloader version frame is 5 bytes, `GET /version` returns `firmware_patch` and `POST /flash` requires `version_patch`.
+- The read-back of the CM4 over SPI takes the offset in the request and ends with a frame of its own (length and CRC32).
+
 ## [0.3.8] - Screenshots of the on-board interface and safety box
 
 ### Changed

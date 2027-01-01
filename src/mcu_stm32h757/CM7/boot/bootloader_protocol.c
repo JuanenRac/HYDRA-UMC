@@ -26,6 +26,7 @@
 #include "update_verify.h"
 #include "readout_gate.h" // read-out protection gate for the read-back (off by default)
 #include "bootloader_trust.h"
+#include "flash_ecc.h"   // flash a power cut left unreadable
 #include "ipc_mailbox.h"
 #include "ipc_hal.h"
 
@@ -66,7 +67,8 @@ void CAN_SendHeartbeat(uint8_t status, uint8_t progress_percent) {
     (void)Ipc_PostResponseNow(&IPC_HAL_OPS, 0, IPC_MAILBOX, &ipc_resp_seq, OFS_HEARTBEAT, d, 2); // best-effort, never blocks - same as every other tier's own heartbeat sender
 }
 
-void HandleVersionQuery(void) {
+// The relay through the CM4 takes one answer for one request, so a query with payload byte 0 = 1 gets only OFS_BOOTLOADER_VERSION.
+void HandleVersionQuery(uint8_t bootloader_frame_wanted) {
     FirmwareMetadata_t meta;
     uint8_t have_meta = Metadata_Read(&meta);
     uint32_t hw_id = have_meta ? meta.hardware_id : 0;
@@ -79,10 +81,11 @@ void HandleVersionQuery(void) {
     d[3] = (uint8_t)(hw_id >> 8);  d[4] = (uint8_t)(hw_id);
     d[5] = (uint8_t)(ver_major >> 8); d[6] = (uint8_t)(ver_major);
     d[7] = ver_minor;
-    IPC_SendResponse(OFS_VERSION_RESPONSE, d, 8);
+    if (!bootloader_frame_wanted) IPC_SendResponse(OFS_VERSION_RESPONSE, d, 8);
 
-    uint8_t d2[3] = {BOOTLOADER_VERSION_MAJOR, BOOTLOADER_VERSION_MINOR, BOOTLOADER_VERSION_PATCH};
-    IPC_SendResponse(OFS_BOOTLOADER_VERSION, d2, 3);
+    uint16_t ver_patch = have_meta ? METADATA_PATCH(meta) : 0;
+    uint8_t d2[5] = {BOOTLOADER_VERSION_MAJOR, BOOTLOADER_VERSION_MINOR, BOOTLOADER_VERSION_PATCH, (uint8_t)(ver_patch >> 8), (uint8_t)(ver_patch)};
+    IPC_SendResponse(OFS_BOOTLOADER_VERSION, d2, 5);
 }
 
 // This core has no bus/error-counter register of its own to read (the
@@ -101,9 +104,10 @@ static uint8_t StackPointerInValidRAM(uint32_t sp) {
     return (sp >= D1_AXISRAM_BASE + 0x400UL && sp <= D1_AXISRAM_BASE + 0x80000UL);
 }
 
-#if HYDRA_NOR_BACKUP
-// The CRC-32 and the SHA-256 of the application in the flash are those the metadata keeps (the same two checks that end ApplicationIsValid, made twice in the long-slot build: before and after a restore).
+// 1 when the application in flash is the one the metadata describes (size, CRC-32 and SHA-256).
 static uint8_t ApplicationMatchesMetadata(const FirmwareMetadata_t *meta) {
+    if (meta->size == 0 || meta->size > APP_MAX_SIZE) return 0;
+    if (!FlashEcc_Readable((const void*)MAIN_APP_ADDR, meta->size)) return 0;   // not readable is not valid
     uint32_t crc = 0xFFFFFFFFUL;
     crc = CRC32_Update(crc, (const uint8_t*)MAIN_APP_ADDR, meta->size);
     crc = CRC32_Finalize(crc);
@@ -114,6 +118,7 @@ static uint8_t ApplicationMatchesMetadata(const FirmwareMetadata_t *meta) {
     return digest_constant_time_compare(actual_digest, meta->sha256, 32);
 }
 
+#if HYDRA_NOR_BACKUP
 #if HYDRA_NOR_BACKUP_BEFORE_UPDATE
 // An update is about to start: the application that runs is saved into the second region of the NOR first, but only when it is a good one (a broken one is not worth keeping and the update is its repair).
 static uint8_t BackupRunningApplication(void) {
@@ -144,6 +149,7 @@ static uint8_t AdoptPreviousApplication(FirmwareMetadata_t *meta, uint32_t lengt
 uint8_t ApplicationIsValid(void) {
     FirmwareMetadata_t meta;
     if (!Metadata_Read(&meta)) {
+        if (!FlashEcc_Readable((const void*)MAIN_APP_ADDR, APP_MAX_SIZE)) return 0;   // a cut write may have left words that fault when read
         uint32_t app_stack = *(volatile uint32_t*)MAIN_APP_ADDR;
         if (!StackPointerInValidRAM(app_stack)) return 0;
 
@@ -198,16 +204,7 @@ uint8_t ApplicationIsValid(void) {
 #endif
     return ApplicationMatchesMetadata(&meta);
 #else
-    uint32_t crc = 0xFFFFFFFFUL;
-    crc = CRC32_Update(crc, (const uint8_t*)MAIN_APP_ADDR, meta.size);
-    crc = CRC32_Finalize(crc);
-    if (crc != meta.crc32) return 0;
-
-    uint8_t actual_digest[32];
-    sha256_prefixed_flash_region(NULL, 0, MAIN_APP_ADDR, meta.size, actual_digest);
-    if (!digest_constant_time_compare(actual_digest, meta.sha256, 32)) return 0;
-
-    return 1;
+    return ApplicationMatchesMetadata(&meta);
 #endif
 }
 
@@ -420,6 +417,7 @@ void HandleEndUpdate(uint8_t *data) {
         input.installed.major = (uint16_t)current_meta.version_major;
         input.installed.minor = (uint16_t)current_meta.version_minor;
         input.installed.patch = METADATA_PATCH(current_meta);
+        input.installed_damaged = !ApplicationMatchesMetadata(&current_meta);
     }
 
     ImageHeader2_t header;

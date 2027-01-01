@@ -594,7 +594,7 @@ static void test_the_version_query(void)
     CHECK(sent_count == 2, "two frames");
     CHECK(sent[0].id == SLOT_BASE + OFS_VERSION_RESPONSE && sent[0].dlc == 8 && sent[0].data[0] == 1, "the first says it is the bootloader answering");
     CHECK(sent[0].data[1] == 0 && sent[0].data[2] == 0 && sent[0].data[3] == 0 && sent[0].data[4] == 0 && sent[0].data[7] == 0, "without a record the hardware id and the version are 0");
-    CHECK(sent[1].id == SLOT_BASE + OFS_BOOTLOADER_VERSION && sent[1].dlc == 3, "the second carries the version of the bootloader");
+    CHECK(sent[1].id == SLOT_BASE + OFS_BOOTLOADER_VERSION && sent[1].dlc == 5, "the second carries the version of the bootloader");
     CHECK(sent[1].data[0] == BOOTLOADER_VERSION_MAJOR && sent[1].data[1] == BOOTLOADER_VERSION_MINOR && sent[1].data[2] == BOOTLOADER_VERSION_PATCH, "the bytes are the compiled version");
 
     reset_world();

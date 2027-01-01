@@ -13,9 +13,12 @@ import struct
 from spi_bridge.protocol import (
     OFS_BOOTLOADER_VERSION,
     OFS_DATA,
+    OFS_END_UPDATE,
     OFS_PAGE_ACK,
+    OFS_START_UPDATE,
     OFS_STATUS,
     OFS_VERSION_RESPONSE,
+    STATUS_RECEIVING,
     STATUS_VERIFY_OK,
     SpiOtaFrame,
     polled_frame_type,
@@ -23,6 +26,8 @@ from spi_bridge.protocol import (
 
 
 class FakeBootloaderTransport:
+    synchronous_answers = True  # a query is answered in its own exchange here; test_delayed_answers.py plays the real link, one exchange late
+
     def __init__(self, *, hardware_id: int = 0x48374334, online: bool = True, bootloader_version: tuple[int, int, int] | None = None):
         self.hardware_id = hardware_id
         self.bootloader_version = bootloader_version  # None: the board never sends the frame of the bootloader version
@@ -31,6 +36,7 @@ class FakeBootloaderTransport:
         self._page_bytes_buffer = bytearray()
         self.raise_on_transceive: OSError | None = None
         self.sent_frames: list[SpiOtaFrame] = []
+        self._ended = False  # until END_UPDATE a status poll says "receiving"
 
     def transceive(self, frame: SpiOtaFrame) -> SpiOtaFrame:
         if self.raise_on_transceive:
@@ -64,7 +70,11 @@ class FakeBootloaderTransport:
             return SpiOtaFrame(frame.target_tier, frame.target_slot, OFS_PAGE_ACK, 4, struct.pack(">I", acked_index))
 
         if frame.frame_type == OFS_STATUS:
-            return SpiOtaFrame(frame.target_tier, frame.target_slot, OFS_STATUS, 1, bytes([STATUS_VERIFY_OK]))
+            return SpiOtaFrame(frame.target_tier, frame.target_slot, OFS_STATUS, 1, bytes([STATUS_VERIFY_OK if self._ended else STATUS_RECEIVING]))
+        if frame.frame_type == OFS_START_UPDATE:
+            self._ended = False
+        if frame.frame_type == OFS_END_UPDATE:
+            self._ended = True
 
         # ENTER_BOOTLOADER/START_UPDATE/HMAC_CHUNK/END_UPDATE/AUTHORIZE_DOWNGRADE -
         # accepted, no real response payload needed by the state machine.

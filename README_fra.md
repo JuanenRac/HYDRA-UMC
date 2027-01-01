@@ -19,7 +19,7 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Hardware-CERN%20OHL--S-orange.svg" alt="Hardware">
   <img src="https://img.shields.io/badge/Language-C11-00599C.svg" alt="Language">
   <img src="https://img.shields.io/badge/Platform-STM32H757-003551.svg" alt="Platform">
-  <img src="https://img.shields.io/badge/Tests-1781%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1793%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.3.8-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-FFB020.svg" alt="Maturity">
 </p>
@@ -40,10 +40,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.3.8` |
 | Maturité | Ébauche |
-| Tests | 1781 (`python -m unittest discover -s tests -p 'test_*.py'`) |
+| Tests | 1793 (`python -m unittest discover -s tests -p 'test_*.py'`) |
 | Technologie | STM32H757 (dual-core) / STM32G474 / FreeRTOS (AMP) / FDCAN in classic mode with no FD frames / SWD/JTAG |
 | Cible | Une carte à microcontrôleur (le firmware) ; compilé sur un PC |
-| Sur matériel réel | En usage quotidien sur du matériel réel : la vérification d'honnêteté de ce README indique où |
+| Sur matériel réel | Exécuté sur un banc d'essai : la vérification d'honnêteté de ce README indique quelles parties ont tourné sur du matériel réel |
 
 **Aller à :** [Présentation](#-présentation) · [Architecture](#-architecture) · [Fonctionnalités](#-fonctionnalités) · [Sécurité et protection](#-sécurité-et-protection) · [Interfaces](#-interfaces) · [Configuration](#-configuration) · [Démarrage rapide](#-démarrage-rapide) · [Tests](#-tests) · [Dépannage](#-dépannage) · [Structure du dépôt](#-structure-du-dépôt) · [Projets liés](#-projets-liés)
 
@@ -56,8 +56,8 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 | Domaine | État | Ce que cela veut dire ici |
 |---|---|---|
 | Logiciel | 🟠 | Seulement la structure et les premières pièces ; l'essentiel du travail reste à faire |
-| Tests | 🟡 | 1781 tests automatiques, exécutés à chaque modification |
-| Matériel réel | 🟡 | En usage quotidien sur du matériel réel : la vérification d'honnêteté de ce README indique où |
+| Tests | 🟡 | 1793 tests automatiques, exécutés à chaque modification |
+| Matériel réel | 🟡 | Exécuté sur un banc d'essai : la vérification d'honnêteté de ce README indique quelles parties ont tourné sur du matériel réel |
 | Documentation | 🟡 | README en huit langues, vérifié par rapport au manifeste à chaque modification |
 
 ## 🎯 Présentation
@@ -245,7 +245,7 @@ cibles `g474`/`h745`/par défaut, 0 erreur) - pas une liste théorique :
 
 ## 🧪 Tests
 
-1781 tests automatiques s'exécutent avec `python -m unittest discover -s tests -p 'test_*.py'`. Ce nombre réunit les tests des sources du firmware, de l'en-tête d'image signé et des identifiants CAN et ceux du pont SPI de la CM5 (ceux du pont SPI se lancent à part, avec `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` et `-s src/cm5_host/spi_bridge/tests`). La logique C des chargeurs d'amorçage et du relais est vérifiée par d'autres programmes compilés avec un compilateur C ordinaire de l'hôte, à l'étape 1b de `tools/build_firmware.py`. Aucun n'a besoin d'une carte.
+1793 tests automatiques s'exécutent avec `python -m unittest discover -s tests -p 'test_*.py'`. Ce nombre réunit les tests des sources du firmware, de l'en-tête d'image signé et des identifiants CAN et ceux du pont SPI de la CM5 (ceux du pont SPI se lancent à part, avec `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` et `-s src/cm5_host/spi_bridge/tests`). La logique C des chargeurs d'amorçage et du relais est vérifiée par d'autres programmes compilés avec un compilateur C ordinaire de l'hôte, à l'étape 1b de `tools/build_firmware.py`. Aucun n'a besoin d'une carte.
 
 La CI exécute `HYDRA_UMC_CI=1 python tools/ci_validate.py`, qui vérifie le manifeste, les documents, les huit README et les images.
 
@@ -345,7 +345,7 @@ HYDRA-UMC/
 
 ## 🗺️ Feuille de route et limites connues
 
-Ce qui existe aujourd'hui se limite aux trois chargeurs d'amorçage, aux applications de communication CM4 et G474 et au pont SPI côté CM5 ; le reste de la spécification est de la conception. Aucune carte propre n'a été assemblée ni testée, les deux dossiers de carte ne contiennent pas encore de schéma, et les applications sont des tests de fumée FreeRTOS qui basculent une broche, pas le firmware de mouvement, de vision et de relais. Les chargeurs et le pont ont été testés sur un ordinateur hôte, jamais sur les vraies puces.
+Ce qui existe aujourd'hui se limite aux trois chargeurs d'amorçage, aux applications de communication CM4 et G474 et au pont SPI côté CM5 ; le reste de la spécification est de la conception. Aucune carte propre n'a été assemblée ni testée, les deux dossiers de carte ne contiennent pas encore de schéma, et les applications sont des tests de fumée FreeRTOS qui basculent une broche, pas le firmware de mouvement, de vision et de relais. Les chargeurs et le pont sont testés sur un ordinateur hôte ; le firmware a été essayé sur banc avec des cartes Nucleo/G474, sans qu'aucune carte de cette conception soit assemblée.
 
 ## 🌍 Langues
 

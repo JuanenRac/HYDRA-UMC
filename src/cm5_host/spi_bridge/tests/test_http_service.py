@@ -9,7 +9,9 @@ is faked, exactly mirroring HYDRA-UMC-BRIDGE-PRINTER3D's own real fixture-
 HTTP-server test pattern used throughout this ecosystem this session."""
 
 import json
+import os
 import socket
+import struct
 import http.client
 import threading
 import unittest
@@ -19,6 +21,7 @@ from fake_transport import FakeBootloaderTransport
 from test_relay_tunnel import FakeRelayingTier1Transport
 
 from spi_bridge.http_service import serve
+from spi_bridge.protocol import OFS_END_UPDATE
 from test_system_client import make
 
 # The Hydra bootloaders verify an Ed25519 signature; the service holds no key, so a flash arrives with the 64 bytes already made. The
@@ -56,7 +59,7 @@ class HttpServiceTests(unittest.TestCase):
     def test_post_flash_streams_real_progress_lines_ending_in_done(self):
         firmware = b"\x00" * 2048
         request = Request(
-            f"{self.base_url}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1{SIG_Q}",
+            f"{self.base_url}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0{SIG_Q}",
             data=firmware,
             method="POST",
         )
@@ -76,7 +79,7 @@ class HttpServiceTests(unittest.TestCase):
         sock = socket.create_connection(("127.0.0.1", self.server.server_port), timeout=5)
         try:
             sock.sendall(
-                b"POST /flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1" + SIG_Q.encode("ascii") + b" HTTP/1.1\r\n"
+                b"POST /flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0" + SIG_Q.encode("ascii") + b" HTTP/1.1\r\n"
                 b"Host: 127.0.0.1\r\n"
                 b"Content-Length: not-a-number\r\n"
                 b"Connection: close\r\n"
@@ -102,7 +105,7 @@ class HttpServiceTests(unittest.TestCase):
         sock = socket.create_connection(("127.0.0.1", self.server.server_port), timeout=5)
         try:
             sock.sendall(
-                b"POST /flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1" + SIG_Q.encode("ascii") + b" HTTP/1.1\r\n"
+                b"POST /flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0" + SIG_Q.encode("ascii") + b" HTTP/1.1\r\n"
                 b"Host: 127.0.0.1\r\n"
                 b"Content-Length: " + str(MAX_FIRMWARE_BODY_BYTES + 1).encode("ascii") + b"\r\n"
                 b"Connection: close\r\n"
@@ -148,6 +151,42 @@ class HttpServiceGuardTests(unittest.TestCase):
             error.close()
             return error.code, body
 
+    def test_a_cut_upload_never_reaches_the_board(self):
+        transport = FakeBootloaderTransport(hardware_id=0x0303CC01)
+        base = self._serve(transport)
+        port = int(base.rsplit(":", 1)[1])
+        head = b"POST /flash?tier=2&slot=0&hardware_id=0x0303CC01&version_major=0&version_minor=1&version_patch=0 HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n"
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as client:
+            client.sendall(head + bytes(500))
+            client.shutdown(socket.SHUT_WR)
+            answer = client.recv(4096)
+        self.assertIn(b" 400 ", answer.split(b"\r\n", 1)[0])
+        self.assertFalse(transport.sent_frames)
+
+    def test_a_client_that_goes_away_does_not_stop_the_update(self):
+        gone, ended = threading.Event(), threading.Event()
+
+        class Held(FakeBootloaderTransport):
+            def transceive(self, frame):
+                if self.pages_received == 2:
+                    gone.wait(10)
+                if frame.frame_type == OFS_END_UPDATE:
+                    ended.set()
+                return super().transceive(frame)
+
+        transport = Held(hardware_id=0x0303CC01)
+        port = int(self._serve(transport).rsplit(":", 1)[1])
+        image = bytes(8 * 2048)
+        head = f"POST /flash?tier=2&slot=0&hardware_id=0x0303CC01&version_major=0&version_minor=1&version_patch=0 HTTP/1.1\r\nHost: x\r\nContent-Length: {len(image)}\r\n\r\n"
+        client = socket.create_connection(("127.0.0.1", port), timeout=10)
+        client.sendall(head.encode("ascii") + image)
+        self.assertIn(b" 200", client.recv(12))
+        client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh" if os.name == "nt" else "ii", 1, 0))
+        client.close()
+        gone.set()
+        self.assertTrue(ended.wait(20), "the update reached END_UPDATE")
+        self.assertEqual(transport.pages_received, 8)
+
     def test_flash_without_the_image_version_is_refused_up_front(self):
         base = self._serve(FakeBootloaderTransport())
         status, _ = self._status(f"{base}/flash?tier=2&slot=0&hardware_id=0x48374334", data=b"\x00" * 16, method="POST")
@@ -155,14 +194,23 @@ class HttpServiceGuardTests(unittest.TestCase):
 
     def test_the_patch_and_the_installed_version_must_be_well_formed(self):
         base = self._serve(FakeBootloaderTransport())
-        query = "tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1"
-        for extra in ("&version_patch=x", "&downgrade_from=0.2", "&downgrade_from=a.b.c"):
+        query = "tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0"
+        self.assertEqual(self._status(f"{base}/flash?{query.replace('version_patch=0', 'version_patch=x')}", data=b"\x00" * 16, method="POST")[0], 400)
+        for extra in ("&downgrade_from=0.2", "&downgrade_from=a.b.c"):
             self.assertEqual(self._status(f"{base}/flash?{query}{extra}", data=b"\x00" * 16, method="POST")[0], 400, extra)
+
+    def test_a_flash_without_the_patch_number_is_refused_and_nothing_touches_the_bus(self):
+        transport = FakeBootloaderTransport()
+        base = self._serve(transport)
+        status, body = self._status(f"{base}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1{SIG_Q}", data=bytes(2048), method="POST")
+        self.assertEqual(status, 400)
+        self.assertIn("version_patch", json.loads(body)["error"])
+        self.assertFalse(transport.sent_frames)
 
     def test_a_hydra_board_is_not_flashed_without_the_signature_and_nothing_touches_the_bus(self):
         transport = FakeBootloaderTransport()
         base = self._serve(transport)
-        query = "tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1"
+        query = "tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0"
         status, body = self._status(f"{base}/flash?{query}", data=bytes(2048), method="POST")
         self.assertEqual(status, 400)
         self.assertIn("signature", json.loads(body)["error"])
@@ -175,7 +223,7 @@ class HttpServiceGuardTests(unittest.TestCase):
         transport = FakeBootloaderTransport()
         base = self._serve(transport)
         status, body = self._status(
-            f"{base}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&downgrade_from=0.2.0{SIG_Q}", data=bytes(2048), method="POST"
+            f"{base}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0&downgrade_from=0.2.0{SIG_Q}", data=bytes(2048), method="POST"
         )
         self.assertEqual(status, 400)
         self.assertIn("downgrade", json.loads(body)["error"])
@@ -184,7 +232,7 @@ class HttpServiceGuardTests(unittest.TestCase):
     def test_a_hydra_board_is_not_flashed_without_the_signed_fields_of_the_header_and_nothing_touches_the_bus(self):
         transport = FakeBootloaderTransport()
         base = self._serve(transport)
-        query = "tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&signature=" + "ab" * 64
+        query = "tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0&signature=" + "ab" * 64
         for extra in ("", "&rollback_counter=1", "&key_id=" + "cd" * 8, "&header=" + "ab" * 64 + "&rollback_counter=1"):
             status, body = self._status(f"{base}/flash?{query}{extra}", data=bytes(2048), method="POST")
             self.assertEqual(status, 400, extra)
@@ -197,7 +245,7 @@ class HttpServiceGuardTests(unittest.TestCase):
     def test_a_board_behind_the_relay_does_not_need_a_signature(self):
         transport = FakeBootloaderTransport(hardware_id=0x0303CC01)
         base = self._serve(transport)
-        status, _ = self._status(f"{base}/flash?tier=2&slot=0&hardware_id=0x0303CC01&version_major=0&version_minor=1", data=bytes(2048), method="POST")
+        status, _ = self._status(f"{base}/flash?tier=2&slot=0&hardware_id=0x0303CC01&version_major=0&version_minor=1&version_patch=0", data=bytes(2048), method="POST")
         self.assertEqual(status, 200)
 
     def test_the_patch_reaches_the_header_the_board_receives(self):
@@ -217,7 +265,7 @@ class HttpServiceGuardTests(unittest.TestCase):
         self.assertEqual(self._status(f"{base}/version?tier=3&slot=0")[0], 400)
         self.assertEqual(self._status(f"{base}/version?tier=2&slot=8")[0], 400)
         status, _ = self._status(
-            f"{base}/flash?tier=9&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1", data=b"\x00" * 16, method="POST"
+            f"{base}/flash?tier=9&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0", data=b"\x00" * 16, method="POST"
         )
         self.assertEqual(status, 400)
 
@@ -234,7 +282,7 @@ class HttpServiceGuardTests(unittest.TestCase):
         base = self._serve(BlockingTransport())
         flash = threading.Thread(
             target=self._status,
-            args=(f"{base}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1{SIG_Q}",),
+            args=(f"{base}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0{SIG_Q}",),
             kwargs={"data": b"\x00" * 2048, "method": "POST"},
             daemon=True,
         )
@@ -258,7 +306,7 @@ class HttpServiceGuardTests(unittest.TestCase):
         transport.raise_on_transceive = ValueError("dlc must be 0-8")
         base = self._serve(transport)
         status, body = self._status(
-            f"{base}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1{SIG_Q}", data=bytes(2048), method="POST"
+            f"{base}/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0{SIG_Q}", data=bytes(2048), method="POST"
         )
         self.assertEqual(status, 200)
         last = json.loads(body.decode("utf-8").splitlines()[-1])
@@ -290,7 +338,7 @@ class HttpServiceRelayTests(unittest.TestCase):
     def test_post_flash_with_relay_streams_real_progress_ending_in_done(self):
         firmware = b"\xAB" * 2048
         request = Request(
-            f"{self.base_url}/flash?tier=2&slot=3&relay=1&hardware_id=0x0303CC01&version_major=0&version_minor=1",
+            f"{self.base_url}/flash?tier=2&slot=3&relay=1&hardware_id=0x0303CC01&version_major=0&version_minor=1&version_patch=0",
             data=firmware,
             method="POST",
         )
@@ -370,7 +418,7 @@ class ServiceTokenTests(unittest.TestCase):
 
     def test_without_a_token_the_reads_work_and_nothing_is_written(self):
         self.assertEqual(self._status("GET", "/version"), 200)
-        self.assertEqual(self._status("POST", "/flash?version_major=1&version_minor=0"), 403)
+        self.assertEqual(self._status("POST", "/flash?version_major=1&version_minor=0&version_patch=0"), 403)
         self.assertEqual(self._status("POST", "/fram/erase?confirm=ERASE", fram_erase=True), 403)
 
     def test_with_a_token_every_request_needs_it(self):

@@ -39,6 +39,7 @@ from spi_bridge.protocol import (
     OFS_START_UPDATE,
     OFS_STATUS,
     SPI_TARGET_STACKA,
+    STATUS_RECEIVING,
     STATUS_VERIFY_FAIL,
     STATUS_VERIFY_OK,
     VERIFY_FAIL_REASON_ROLLBACK,
@@ -116,7 +117,9 @@ class BootloaderModel:
             return SpiOtaFrame(frame.target_tier, frame.target_slot, OFS_DOWNGRADE_NONCE_RESPONSE, 8, self.nonce[8 * half : 8 * half + 8])
         elif kind == OFS_PAGE_ACK:
             return SpiOtaFrame(frame.target_tier, frame.target_slot, OFS_PAGE_ACK, 4, struct.pack(">I", max(0, self.pages - 1)))
-        elif kind == OFS_STATUS and self.verdict is not None:
+        elif kind == OFS_STATUS and self.verdict is None:
+            return SpiOtaFrame(frame.target_tier, frame.target_slot, OFS_STATUS, 1, bytes([STATUS_RECEIVING]))
+        elif kind == OFS_STATUS:
             if self.verdict == 0:
                 return SpiOtaFrame(frame.target_tier, frame.target_slot, OFS_STATUS, 1, bytes([STATUS_VERIFY_OK]))
             return SpiOtaFrame(frame.target_tier, frame.target_slot, OFS_STATUS, 2, bytes([STATUS_VERIFY_FAIL, self.verdict]))

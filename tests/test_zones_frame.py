@@ -101,7 +101,7 @@ class SourceTests(unittest.TestCase):
         self.assertRegex(header, r"#define HYDRA_ZONES_CAN_FILTER 1")
         self.assertRegex(header, r"#define HYDRA_ZONES_REQUIRED 1")
         brain = (CM4 / "KinematicBrainCan.c").read_text(encoding="utf-8")
-        block = re.search(r"#if HYDRA_ZONES_CAN_FILTER\s+sf\.FilterIndex = 2;(.*?)#endif", brain, re.S)
+        block = re.search(r"#if HYDRA_ZONES_CAN_FILTER\s+sf\.FilterIndex = BRAIN_FILTER_ZONES;(.*?)#endif", brain, re.S)
         self.assertIsNotNone(block)
         self.assertIn("ZONES_CAN_ID", block.group(1))
         self.assertIn("ESTOP_REASON_SAFETY_ZONE", brain)

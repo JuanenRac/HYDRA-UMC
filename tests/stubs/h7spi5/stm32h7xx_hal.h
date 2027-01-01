@@ -53,6 +53,8 @@ extern SPI_TypeDef stub_spi5;
 
 void stub_clock_enable(int which);
 #define __HAL_RCC_SPI5_CLK_ENABLE() stub_clock_enable(1)
+void stub_port_clock_enable(const GPIO_TypeDef *port);
+#define NOR_SPI5_PORT_CLOCK_ENABLE(port) stub_port_clock_enable(port)
 
 void HAL_GPIO_Init(GPIO_TypeDef *port, GPIO_InitTypeDef *init);
 void HAL_GPIO_WritePin(GPIO_TypeDef *port, uint16_t pin, GPIO_PinState state);

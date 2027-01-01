@@ -45,9 +45,13 @@ static uint32_t command_len;
 
 void stub_clock_enable(int which) { clock_enabled |= which; }
 
+static int port_clocks; /* bit port_id of each port whose clock is on */
+void stub_port_clock_enable(const GPIO_TypeDef *port) { port_clocks |= 1 << port->port_id; }
+
 void HAL_GPIO_Init(GPIO_TypeDef *port, GPIO_InitTypeDef *init)
 {
     init_calls++;
+    CHECK((port_clocks & (1 << port->port_id)) != 0, "the clock of the port is on before its pins are set up (without it the setting is lost)");
     if (init->Mode == GPIO_MODE_AF_PP) {
         init_bus = *init;
         CHECK(port == &port_b, "the bus pins are initialised on the bus port");

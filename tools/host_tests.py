@@ -63,6 +63,14 @@ def table() -> list[HostTest]:
         HostTest("flash_geometry", "tests/test_flash_geometry.c", (f"{G4}/boot",)),
         HostTest("relay_send_reassembly", "tests/test_relay_send_reassembly.c", (G4,)),
         HostTest("relay_ids", "tests/test_relay_ids.c", (G4,)),
+        HostTest("boot_link", "tests/test_boot_link.c", (f"{H7}/CM4/boot",)),
+        HostTest("boot_relay_wait", "tests/test_boot_relay_wait.c", ("tests/stubs/h7protocol", f"{H7}/CM4/boot", f"{H7}/CM4", f"{H7}/Common"), flags=GNU),
+        HostTest("kinematic_brain_can@zones_on", "tests/test_kinematic_brain_can.c", ("tests/stubs/h7braincan", f"{H7}/CM4", f"{H7}/CM4/boot", f"{H7}/Common"), flags=GNU,
+                 defines=("HYDRA_ZONES_CAN_FILTER=1",), extra_sources=(f"{H7}/CM4/KinematicBrainCan.c",)),
+        HostTest("kinematic_brain_can@zones_off", "tests/test_kinematic_brain_can.c", ("tests/stubs/h7braincan", f"{H7}/CM4", f"{H7}/CM4/boot", f"{H7}/Common"), flags=GNU,
+                 defines=("HYDRA_ZONES_CAN_FILTER=0",), extra_sources=(f"{H7}/CM4/KinematicBrainCan.c",)),
+        HostTest("kinematic_brain_can@clock_as_reset", "tests/test_kinematic_brain_can.c", ("tests/stubs/h7braincan", f"{H7}/CM4", f"{H7}/CM4/boot", f"{H7}/Common"), flags=GNU,
+                 defines=("HYDRA_FDCAN1_KERNEL_CLOCK_EXPLICIT=0",), extra_sources=(f"{H7}/CM4/KinematicBrainCan.c",)),
         HostTest("spi_frame_crc", "tests/test_spi_frame_crc.c", (f"{H7}/CM4/boot",)),
         HostTest("spi_boot_master", "tests/test_spi_boot_master.c", (f"{H7}/Common", "tests")),
         HostTest("expansion_slots", "tests/test_expansion_slots.c", (f"{H7}/Common", "tests")),
@@ -171,6 +179,9 @@ def table() -> list[HostTest]:
         HostTest("ui_glue", "tests/test_ui_glue.c", (f"{H7}/Common",)),
         HostTest("ui_task", "tests/test_ui_task.c", ("tests/stubs/ui_library", f"{H7}/CM7", f"{H7}/Common",), defines=("HYDRA_UI_TASK=1", "HYDRA_UI_LIBRARY_DOUBLE=1"),
                  extra_sources=(f"{H7}/CM7/UiTask.c",)),
+        HostTest("head_link", "tests/test_head_link.c", ("src/mcu_stm32g474",)),
+        HostTest("flash_wait", "tests/test_flash_wait.c", (f"{H7}/Common",)),
+        HostTest("boot_tick", "tests/test_boot_tick.c", (f"{H7}/Common",)),
         HostTest("ui_runtime_task", "tests/test_ui_runtime_task.c", (f"{H7}/CM7", f"{H7}/CM4", "src/ui_h757/core"), defines=("HYDRA_UI_RUNTIME_CM7=1",),
                  extra_sources=(f"{H7}/CM7/UiRuntimeTask.c", "src/ui_h757/core/ui_runtime.c", "src/ui_h757/core/ui_core.c", "src/ui_h757/core/ui_link.c", "src/ui_h757/core/ui_pin.c",
                                 "src/ui_h757/core/ui_pin_order.c")),
@@ -250,6 +261,10 @@ def table() -> list[HostTest]:
                               defines=(f"HYDRA_TEST_{core}", "HYDRA_META_AB=1")))
         tests.append(HostTest(f"bootloader_h745_{core}_flash_ops_flash_layer_meta_ab", "tests/test_bootloader_h745_flash_host.c", ("tests/stubs", f"{H7}/{core}/boot"), GNU,
                               defines=(f"HYDRA_TEST_{core}", "HYDRA_FLASH_LAYER=1", "HYDRA_META_AB=1")))
+    for core in ("CM4", "CM7"):
+        for two_sectors in (0, 1):
+            tests.append(HostTest(f"flash_ecc@{core}_meta_ab_{two_sectors}", "tests/test_flash_ecc.c", ("tests/stubs", f"{H7}/{core}/boot"), GNU,
+                                  defines=("FLASH_ECC_TEST_HOOKS", f"HYDRA_META_AB={two_sectors}")))
     for directory in BOOT_DIRS:
         for name in ("test_image_header", "test_update_verify", "test_format2_decision"):
             tests.append(HostTest(f"{name}@{directory}", f"tests/{name}.c", (directory, "tests"), STRICT + ("-Werror",)))
@@ -276,6 +291,9 @@ def table() -> list[HostTest]:
         tests.append(HostTest(f"bootloader_h745_{core}_protocol@gate1", f"{H7}/{core}/boot/bootloader_protocol.c",
                               ("tests/stubs/h7protocol", f"{H7}/{core}/boot", f"{H7}/Common", f"{H7}/{core}", H7, "tests"),
                               ("-std=gnu11", "-Wall", "-Wno-int-to-pointer-cast"), defines=("HYDRA_READBACK_GATE=1",), syntax_only=True))
+        tests.append(HostTest(f"bootloader_h745_{core}_update", "tests/test_bootloader_h745_update_host.c",
+                              ("tests/stubs/h7protocol", f"{H7}/{core}/boot", f"{H7}/Common", f"{H7}/{core}", H7, "tests"), GNU,
+                              (f"{H7}/{core}/boot/bootloader_crypto.c",), defines=(f"HYDRA_TEST_{core}",)))
         for gate in (0, 1):
             tests.append(HostTest(f"readout_gate@{core}@gate{gate}", "tests/test_readout_gate_h7.c", (f"{H7}/{core}/boot",), defines=(f"HYDRA_READBACK_GATE={gate}",)))
     return tests

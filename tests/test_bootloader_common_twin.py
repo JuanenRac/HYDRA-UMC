@@ -64,7 +64,7 @@ class SharedProtocolTests(unittest.TestCase):
 
     def test_each_header_includes_the_shared_ids_and_does_not_define_them_again(self):
         shared = defines(SHARED_IDS.read_text(encoding="utf-8"))
-        self.assertEqual(len([n for n in shared if n.startswith(SHARED_PREFIXES)]), 47)
+        self.assertEqual(len([n for n in shared if n.startswith(SHARED_PREFIXES)]), 48)
         for board, path in HEADERS.items():
             own = path.read_text(encoding="utf-8")
             self.assertIn('#include "boot_protocol_ids.h"', own, board)

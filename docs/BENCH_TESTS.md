@@ -2,6 +2,8 @@
 
 > **Target hardware.** The board is an STM32H757 with an NVIDIA Jetson Orin NX 16 GB as host; the Compute Module 5 is the pilot development bench. The firmware in this repository still builds for an STM32H745 development target (names kept until the rename) and its SPI link is written with the board as the slave of the CM5 bench. Nothing here has been run on the board.
 
+The maintainer has tried the firmware on a bench with Nucleo/G474 boards; which rows that covered is not recorded, so none counts as executed.
+
 Every test below is **not executed**. The tunnel between the Robot Controller and the Tool Head (the CAN link to URTC), the FDCAN clock and bitrate and the over-the-air update of a URTC head exist as code and as host tests; none has been checked on a bus with a real URTC head. The architecture notes mark the tunnel "in code, not working yet" until these steps pass. Write a result only after a person ran the step.
 
 ## What the software already covers (no board needed)

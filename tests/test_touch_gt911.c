@@ -162,6 +162,25 @@ int main(void)
     CHECK(Gt911_Poll(&bus, &c, &st, &out) == GT911_NODATA && out.pressed == 1U && out.x == 100U && out.y == 200U, "no new frame: the press is held");
     frame(2U, 1279U, 719U);
     CHECK(Gt911_Poll(&bus, &c, &st, &out) == GT911_OK && out.x == 1279U && out.y == 719U, "with two points the first one is used");
+    {
+        Gt911Points all;
+        const int acknowledged = acks;
+        uint8_t *second = regs + GT911_REG_POINT0 + GT911_POINT_BYTES;
+        frame(3U, 100U, 200U);
+        second[1] = (uint8_t)(1100U & 0xFFU);
+        second[2] = (uint8_t)(1100U >> 8);
+        second[3] = (uint8_t)(650U & 0xFFU);
+        second[4] = (uint8_t)(650U >> 8);
+        second[GT911_POINT_BYTES + 2] = 0x10U; /* the third is outside the raw size */
+        CHECK(Gt911_PollAll(&bus, &c, &st, &out, &all) == GT911_OK && out.x == 100U && out.y == 200U, "the sample stays the first point");
+        CHECK(all.count == 2U && all.point[0].x == 100U && all.point[1].x == 1100U && all.point[1].y == 650U && all.point[1].pressed == 1U, "every valid point is given");
+        CHECK(Gt911_PollAll(&bus, &c, &st, &out, &all) == GT911_NODATA && all.count == 0U, "no new frame: no points");
+        frame(2U, 1280U, 10U);
+        CHECK(Gt911_PollAll(&bus, &c, &st, &out, &all) == GT911_E_RANGE && all.count == 1U && all.point[0].x == 1100U, "a bad first point does not hide the second");
+        frame(2U, 1279U, 719U);
+        CHECK(Gt911_Poll(&bus, &c, &st, &out) == GT911_OK, "the state the next checks start from");
+        acks = acknowledged;
+    }
     frame(0U, 0U, 0U);
     CHECK(Gt911_Poll(&bus, &c, &st, &out) == GT911_OK && out.pressed == 0U && out.x == 1279U && out.y == 719U, "released keeps the last position");
     CHECK(acks == 3, "and acknowledged");

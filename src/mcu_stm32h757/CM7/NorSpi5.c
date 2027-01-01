@@ -21,6 +21,15 @@
 #endif
 #define NOR_SPI5_TIMEOUT_MAX 1000u
 
+// Without the clock of its port a write to a GPIO has no effect, and nothing else switches on the port the NOR is wired to.
+#ifndef NOR_SPI5_PORT_CLOCK_ENABLE
+#define NOR_SPI5_PORT_CLOCK_ENABLE(port)                                                    \
+    do {                                                                                    \
+        RCC->AHB4ENR |= (1UL << (((uintptr_t)(port) - GPIOA_BASE) / (GPIOB_BASE - GPIOA_BASE))); /* bit n of AHB4ENR is the clock of GPIOn */ \
+        (void)RCC->AHB4ENR; /* the enable has taken effect before the first access */       \
+    } while (0)
+#endif
+
 static SPI_HandleTypeDef hspi5_nor;
 static NorSpi5Config g_cfg;
 static int g_ready;
@@ -69,6 +78,8 @@ int NorSpi5_Init(const NorSpi5Config *cfg)
     g_cfg = *cfg;
 
     __HAL_RCC_SPI5_CLK_ENABLE();
+    NOR_SPI5_PORT_CLOCK_ENABLE(g_cfg.cs_port);
+    NOR_SPI5_PORT_CLOCK_ENABLE(g_cfg.bus_port);
 
     GPIO_InitTypeDef cs = {0};
     cs.Pin = g_cfg.cs_pin;

@@ -68,7 +68,7 @@ int UiTask_Init(const UiGlueConfig *cfg, const UiTaskPorts *ports, void *render_
     g_display = NULL;
     g_indev = NULL;
 
-    const UiGlueOps ops = {UiTask_LibHandler, UiTask_LibTick, UiTask_LibFlushReady, UiTask_Copy, NULL};
+    const UiGlueOps ops = {UiTask_LibHandler, UiTask_LibTick, UiTask_LibFlushReady, UiTask_Copy, NULL, ports->touch_point};
     lv_init();
     const int rc = UiGlue_Start(&g_glue, cfg, &ops, g_ports.now_ms());
     if (rc != UIG_OK) return rc; /* nothing is created: the panel is dark and the machine goes on */

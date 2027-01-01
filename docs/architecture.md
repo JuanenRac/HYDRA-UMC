@@ -186,6 +186,7 @@ section 5 below:
 | +0x12  | RELAY_SEND (tunnel to Tier 2 - see §5)| *(new - no URTC equivalent)* |
 | +0x13  | RELAY_RECV (tunnel from Tier 2 - §5)  | *(new - no URTC equivalent)* |
 | +0x14  | BACKUP_READ_PAGE_ACK                  | 0x7FF |
+| +0x24  | BACKUP_READ_END (CM4 over SPI only, never on CAN: length + CRC32 of the image; the request carries the offset) | *(new)* |
 | +0x15  | CONFIRM_HEALTHY                       | *(new - no URTC equivalent)* |
 | +0x16  | AXIS_STATUS_RESPONSE (controller board, answer to +0x10) | *(new)* |
 | +0x17  | POLL_STATUS (SPI frame type from the CM5, never put on CAN) | *(new)* |
