@@ -23,7 +23,7 @@ Real routes:
                                         Both answer 403 unless the service was started with fram_erase=True (--enable-fram-erase); `GET /version`
                                         says so in `capabilities.fram_erase`, so an app offers the operation only when the bridge does. The brain
                                         has its own switch (HYDRA_FRAM_ERASE) and needs the I2C timing of the build: it then answers `disabled` or `no-chip`.
-  POST /flash?tier=&slot=&hardware_id=&relay=&version_major=&version_minor=[&version_patch=][&downgrade_from=x.y.z][&signature=HEX][&header=HEX | &rollback_counter=N&key_id=HEX][&target=NAME][&min_bootloader=x.y.z] -> SpiOtaFlasher.flash(),
+  POST /flash?tier=&slot=&hardware_id=&relay=&version_major=&version_minor=&version_patch=[&downgrade_from=x.y.z][&signature=HEX][&header=HEX | &rollback_counter=N&key_id=HEX][&target=NAME][&min_bootloader=x.y.z] -> SpiOtaFlasher.flash(),
                                         streamed as newline-delimited JSON. The HYDRA-UMC bootloaders verify an Ed25519 signature of the image
                                         (128 hexadecimal digits in `signature`, made with tools/image_header.py sign on the machine that holds the
                                         private seed): this service holds no signing key. A downgrade needs a signer of the token of the session,
@@ -166,6 +166,7 @@ def make_handler(
                     "hardware_id": info.hardware_id,
                     "firmware_major": info.firmware_major,
                     "firmware_minor": info.firmware_minor,
+                    "firmware_patch": info.firmware_patch,
                     "capabilities": {"fram_erase": fram_erase},
                 },
             )
@@ -239,7 +240,7 @@ def make_handler(
                 hardware_id = int(params.get("hardware_id", ["0"])[0], 0)
                 version_major = int(params["version_major"][0])
                 version_minor = int(params["version_minor"][0])
-                version_patch = int(params.get("version_patch", ["0"])[0])
+                version_patch = int(params["version_patch"][0])
                 installed = params.get("downgrade_from", [""])[0]
                 downgrade_from = tuple(int(part) for part in installed.split(".")) if installed else None
                 if downgrade_from is not None and len(downgrade_from) != 3:
@@ -263,7 +264,7 @@ def make_handler(
             except KeyError:
                 # Without the version of the image the board would compare it as 0.0 and
                 # refuse it as a rollback only AFTER the whole transfer.
-                self._send_json(400, {"error": "version_major and version_minor are required"})
+                self._send_json(400, {"error": "version_major, version_minor and version_patch are required"})
                 return
             except ValueError:
                 self._send_json(400, {"error": "tier/slot/hardware_id/version_major/version_minor/version_patch must be integers, downgrade_from major.minor.patch, signature and header 128 hexadecimal digits, rollback_counter an integer and key_id 16 hexadecimal digits"})
@@ -301,6 +302,10 @@ def make_handler(
                 )
                 return
             firmware = self.rfile.read(content_length)
+            if not firmware or len(firmware) != content_length:
+                # A cut upload must not reach a board: for a head behind the relay this service computes the HMAC of what it got, so half a file would pass.
+                self._send_json(400, {"error": f"the body is {len(firmware)} bytes and Content-Length says {content_length}: nothing was sent to the board"})
+                return
 
             if not lock.acquire(blocking=False):
                 self._send_json(409, {"error": "the SPI link is busy with another operation"})
@@ -311,6 +316,7 @@ def make_handler(
                 self.end_headers()
                 effective_transport = RelayedTransport(transport, tier, slot) if params.get("relay", ["0"])[0] == "1" else transport
                 flasher = SpiOtaFlasher(effective_transport, hmac_key, image_signer=image_signer, downgrade_signer=downgrade_signer)
+                listening = True
                 try:
                     for progress in flasher.flash(
                         tier, slot, hardware_id, firmware, version_major, version_minor,
@@ -318,7 +324,8 @@ def make_handler(
                         signature=signature, header=header, rollback_counter=rollback_counter, key_id=key_id,
                         min_bootloader=min_bootloader, target=target,
                     ):
-                        self._write_progress(progress.phase, progress.pages_sent, progress.pages_total, progress.percent, progress.error)
+                        # A client that went away stops being told; the update goes on, or the board would stay in its bootloader.
+                        listening = listening and self._write_progress(progress.phase, progress.pages_sent, progress.pages_total, progress.percent, progress.error)
                 except (OSError, ValueError) as error:
                     # The stream has started, so the failure has to be its last line.
                     self._write_progress("error", 0, 0, 0, f"SPI transfer failed: {error}")
@@ -359,7 +366,8 @@ def make_handler(
                 return
             self._send_json(200, result.as_json())
 
-        def _write_progress(self, phase, pages_sent, pages_total, percent, error) -> None:
+        def _write_progress(self, phase, pages_sent, pages_total, percent, error) -> bool:
+            """One line of the progress stream; False when the client no longer takes it."""
             line = json.dumps(
                 {
                     "phase": phase,
@@ -369,8 +377,12 @@ def make_handler(
                     "error": error,
                 }
             )
-            self.wfile.write((line + "\n").encode("utf-8"))
-            self.wfile.flush()
+            try:
+                self.wfile.write((line + "\n").encode("utf-8"))
+                self.wfile.flush()
+            except OSError:
+                return False
+            return True
 
         def _send_json(self, status: int, payload: dict) -> None:
             body = json.dumps(payload).encode("utf-8")

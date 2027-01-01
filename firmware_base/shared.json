@@ -11,6 +11,7 @@
     "bootloader_crypto.h",
     "bootloader_trust.c",
     "bootloader_trust.h",
+    "flash_ecc.h",
     "flash_layer.h",
     "hydra_trust_dev.h",
     "hydra_trust_release.h",

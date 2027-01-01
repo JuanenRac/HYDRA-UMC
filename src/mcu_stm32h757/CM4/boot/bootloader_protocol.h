@@ -25,10 +25,10 @@ extern uint8_t  update_failed;
 void CAN_SendStatus(uint8_t status);
 void CAN_SendHeartbeat(uint8_t status, uint8_t progress_percent);
 
-void HandleVersionQuery(void);
+void HandleVersionQuery(uint8_t bootloader_frame_wanted);
 void HandleErrorCounterQuery(void);
 void HandleAuthorizeDowngrade(uint8_t *data);
-void HandleReadbackStart(void);
+void HandleReadbackStart(const uint8_t *data, uint8_t dlc);
 void HandleConfirmHealthy(void); // - see boot_decision.h
 
 uint8_t ApplicationIsValid(void);

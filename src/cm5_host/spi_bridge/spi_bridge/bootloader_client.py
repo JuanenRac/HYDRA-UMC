@@ -52,6 +52,7 @@ from .protocol import (
     OFS_STATUS,
     OFS_VERSION_RESPONSE,
     STATUS_ERROR,
+    STATUS_RECEIVING,
     STATUS_VERIFY_FAIL,
     STATUS_VERIFY_OK,
     SpiOtaFrame,
@@ -67,6 +68,22 @@ TARGET_BY_HARDWARE_ID = {
 }
 
 FLASH_PAGE_SIZE = 2048  # matches OFS_DATA's real 2 KB logical transfer-chunk size
+ANSWER_POLLS = 5  # how many polls a query waits for its answer
+START_TIMEOUT_SECONDS = 30.0  # the longest a bootloader may take to erase before it takes the image
+
+
+def _ask(transport: SpiOtaTransport, request: SpiOtaFrame, wanted: int) -> SpiOtaFrame:
+    """The answer of type `wanted` to `request`. On the SPI link the answer comes in a later transaction than the request (what comes back with the request
+    belongs to the one before), so it is polled for; a transport with `synchronous_answers` returns it at once. The last frame read when it never came."""
+
+    answer = transport.transceive(request)
+    if getattr(transport, "synchronous_answers", False) and answer.frame_type == wanted:
+        return answer
+    for _ in range(ANSWER_POLLS):
+        answer = transport.transceive(poll_frame(request.target_tier, request.target_slot, wanted))
+        if answer.frame_type == wanted:
+            break
+    return answer
 
 
 @dataclass(frozen=True)
@@ -76,6 +93,7 @@ class VersionInfo:
     hardware_id: int = 0
     firmware_major: int = 0
     firmware_minor: int = 0
+    firmware_patch: int | None = None  # None: the board did not say (a bootloader older than the five-byte frame, or an application)
 
 
 def query_version(transport: SpiOtaTransport, target_tier: int, target_slot: int) -> VersionInfo:
@@ -84,7 +102,7 @@ def query_version(transport: SpiOtaTransport, target_tier: int, target_slot: int
 
     request = SpiOtaFrame(target_tier, target_slot, OFS_QUERY_VERSION, 1, b"\x00")
     try:
-        response = transport.transceive(request)
+        response = _ask(transport, request, OFS_VERSION_RESPONSE)
     except (OSError, ValueError):
         return VersionInfo(online=False)
     if response.frame_type != OFS_VERSION_RESPONSE or response.dlc < 8:
@@ -93,19 +111,32 @@ def query_version(transport: SpiOtaTransport, target_tier: int, target_slot: int
     hardware_id = struct.unpack(">I", response.payload[1:5])[0]
     firmware_major = struct.unpack(">H", response.payload[5:7])[0]
     firmware_minor = response.payload[7]
-    return VersionInfo(True, is_bootloader, hardware_id, firmware_major, firmware_minor)
+    firmware_patch = None
+    if is_bootloader:
+        extra = _bootloader_frame(transport, target_tier, target_slot)
+        if extra is not None and extra.dlc >= 5:
+            firmware_patch = struct.unpack(">H", extra.payload[3:5])[0]
+    return VersionInfo(True, is_bootloader, hardware_id, firmware_major, firmware_minor, firmware_patch)
 
 
-def query_bootloader_version(transport: SpiOtaTransport, target_tier: int, target_slot: int) -> tuple[int, int, int] | None:
-    """The version (major, minor, patch) of the bootloader binary itself, which a bootloader sends in a frame of its own (0x0A) after the answer to
-    a version query. None when the board does not answer, answers with something else or is not in its bootloader: no version is invented."""
+def _bootloader_frame(transport: SpiOtaTransport, target_tier: int, target_slot: int) -> SpiOtaFrame | None:
+    """The frame of the bootloader version (0x0A), or None. The query says it wants this one (payload 1): an H757 core answers one frame per request."""
 
     try:
-        transport.transceive(SpiOtaFrame(target_tier, target_slot, OFS_QUERY_VERSION, 1, b"\x00"))
-        response = transport.transceive(poll_frame(target_tier, target_slot, OFS_BOOTLOADER_VERSION))
+        response = _ask(transport, SpiOtaFrame(target_tier, target_slot, OFS_QUERY_VERSION, 1, b"\x01"), OFS_BOOTLOADER_VERSION)
     except (OSError, ValueError):
         return None
     if response.frame_type != OFS_BOOTLOADER_VERSION or response.dlc < 3:
+        return None
+    return response
+
+
+def query_bootloader_version(transport: SpiOtaTransport, target_tier: int, target_slot: int) -> tuple[int, int, int] | None:
+    """The version (major, minor, patch) of the bootloader binary itself, which a bootloader sends in a frame of its own (0x0A).
+    None when the board does not answer, answers with something else or is not in its bootloader: no version is invented."""
+
+    response = _bootloader_frame(transport, target_tier, target_slot)
+    if response is None:
         return None
     return (response.payload[0], response.payload[1], response.payload[2])
 
@@ -151,7 +182,7 @@ def query_error_counters(transport: SpiOtaTransport, target_tier: int, target_sl
 
     request = SpiOtaFrame(target_tier, target_slot, OFS_QUERY_ERROR_COUNTERS, 1, b"\x00")
     try:
-        response = transport.transceive(request)
+        response = _ask(transport, request, OFS_ERROR_COUNTERS_RESPONSE)
     except (OSError, ValueError):
         return ErrorCounters(online=False)
     if response.frame_type != OFS_ERROR_COUNTERS_RESPONSE or response.dlc < 2:
@@ -221,6 +252,7 @@ class SpiOtaFlasher:
         rollback_counter: int | None = None,
         key_id: bytes | None = None,
         page_timeout_seconds: float = 3.0,
+        start_timeout_seconds: float = START_TIMEOUT_SECONDS,
         min_bootloader: str | None = None,
         target: str | None = None,
     ) -> Iterator[FlashProgress]:
@@ -236,7 +268,10 @@ class SpiOtaFlasher:
         `target` and `min_bootloader` are what the update manifest says (both optional; absent means no check). A manifest for another
         controller is refused before the board is touched. One that needs a newer bootloader than the board has is refused after the board has
         entered its bootloader (the only state that can tell its version) and before a single byte of the image is sent; a bootloader
-        whose version cannot be read is refused too, never assumed to be new enough."""
+        whose version cannot be read is refused too, never assumed to be new enough.
+
+        A HYDRA-UMC bootloader erases its staging area after START_UPDATE and loses what is sent meanwhile: nothing more goes out until it
+        reports that it is receiving, for at most `start_timeout_seconds` (0 does not wait)."""
         pages_total = max(1, -(-len(firmware) // FLASH_PAGE_SIZE))  # ceil division
         refusal = check_manifest_requirements(hardware_id, min_bootloader, target)
         if refusal is not None:
@@ -300,6 +335,11 @@ class SpiOtaFlasher:
 
         size_and_hwid = struct.pack(">II", len(firmware), hardware_id)
         self._send(target_tier, target_slot, OFS_START_UPDATE, size_and_hwid)
+        if signed and start_timeout_seconds > 0:
+            problem = self._wait_until_receiving(target_tier, target_slot, start_timeout_seconds)
+            if problem is not None:
+                yield FlashProgress("error", 0, pages_total, 2, problem)
+                return
 
         for chunk_index in range(len(signature) // 8):  # 4 chunks of an HMAC, 8 of an Ed25519 signature
             chunk = signature[chunk_index * 8 : (chunk_index + 1) * 8]
@@ -369,6 +409,23 @@ class SpiOtaFlasher:
                 if acked_index == page_index:
                     return True
         return False
+
+    def _wait_until_receiving(self, target_tier: int, target_slot: int, timeout_seconds: float) -> str | None:
+        """Polls until the bootloader says it takes the image; the reason to stop otherwise. A board that is busy erasing does not answer, so a failed
+        transfer or an error status is asked again until the time is up."""
+        deadline = time.monotonic() + timeout_seconds
+        while True:
+            try:
+                response = self._transport.transceive(poll_frame(target_tier, target_slot, OFS_STATUS))
+            except OSError:
+                response = None
+            if response is not None and response.frame_type in (OFS_STATUS, OFS_HEARTBEAT) and response.dlc >= 1:
+                if response.payload[0] == STATUS_RECEIVING:
+                    return None
+                if response.payload[0] == STATUS_VERIFY_FAIL:
+                    return "the board refused the update"
+            if time.monotonic() >= deadline:
+                return "the board did not say it was ready for the image"
 
     def _wait_for_status(self, target_tier: int, target_slot: int, timeout_seconds: float) -> int:
         deadline = time.monotonic() + timeout_seconds

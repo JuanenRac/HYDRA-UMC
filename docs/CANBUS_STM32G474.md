@@ -254,11 +254,15 @@ ID: +0x0A [Robot Controller Board -> Kinematic Brain, sent ONLY by the
            BOOTLOADER, alongside +0x09, whenever the bootloader answers
            +0x08]
 BOOTLOADER_VERSION_RESPONSE
-DLC: 3 bytes
+DLC: 5 bytes
 Data:
   - txData[0]: Bootloader version major
   - txData[1]: Bootloader version minor
   - txData[2]: Bootloader version patch
+  - txData[3:4]: patch of the installed application, big-endian (+0x09 has
+                 no room for it; 0 without a metadata record)
+An H757 core answers one frame per request: a +0x08 whose byte 0 is 1 asks
+it for this frame.
 
 ID: +0x0B [Kinematic Brain -> Robot Controller Board, handled by EITHER
            the application or the bootloader, whichever is running - same

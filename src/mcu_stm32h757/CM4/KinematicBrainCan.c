@@ -21,6 +21,7 @@
 #include "platform_profile.h" /* the bit timing of the stack bus comes from the platform profile, not from numbers here */
 #include "bootloader_common.h" /* shared CAN_ID_STACKA_BASE/STACKA_SLOT_WINDOW/OFS_* - see that header's own comment on why this application reuses it, not a copy */
 #include <string.h>
+#include "fdcan1_kernel_clock.h" /* the H745 profile selects the 16 MHz kernel clock its bit timing assumes */
 #include "zones_frame.h" /* the filter for the frame of the safety-zones service on 0x004: off unless HYDRA_ZONES_CAN_FILTER=1 */
 #include "estop_announce.h" /* the silence of the brain announced to the tool heads on 0x002: off unless HYDRA_ESTOP_MASTER_ANNOUNCE=1 */
 
@@ -52,6 +53,13 @@ static void BrainHalRequire(HAL_StatusTypeDef status)
 #define BRAIN_STACKA_FILTER_ID   0x600u
 #define BRAIN_STACKA_FILTER_MASK 0x600u
 #define BRAIN_ESTOP_CAN_ID       0x001u
+
+/* The acceptance list has to reserve one element per filter programmed below: a filter past StdFiltersNbr is never matched, so its frames are rejected. */
+#define BRAIN_FILTER_STACKA 0u
+#define BRAIN_FILTER_ESTOP  1u
+#define BRAIN_FILTER_ZONES  2u
+#define BRAIN_STD_FILTERS   (HYDRA_ZONES_CAN_FILTER ? 3u : 2u)
+_Static_assert(BRAIN_FILTER_ESTOP < BRAIN_STD_FILTERS && (!HYDRA_ZONES_CAN_FILTER || BRAIN_FILTER_ZONES < BRAIN_STD_FILTERS), "a standard filter is programmed outside the reserved list");
 
 /* +0x10/+0x11 - new application-level offsets, architecture.md section 4's
  * own reserved range for this (the bootloader-era offsets +0x00..+0x0F/
@@ -105,7 +113,7 @@ void KinematicBrainCan_Init(void)
     hfdcan1_app.Init.DataTimeSeg1 = HYDRA_STACK_BUS_TIME_SEG1;
     hfdcan1_app.Init.DataTimeSeg2 = HYDRA_STACK_BUS_TIME_SEG2;
     hfdcan1_app.Init.MessageRAMOffset = 0;
-    hfdcan1_app.Init.StdFiltersNbr = 2;
+    hfdcan1_app.Init.StdFiltersNbr = BRAIN_STD_FILTERS;
     hfdcan1_app.Init.ExtFiltersNbr = 0;
     hfdcan1_app.Init.RxFifo0ElmtsNbr = 8;
     hfdcan1_app.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_8;
@@ -116,22 +124,25 @@ void KinematicBrainCan_Init(void)
     hfdcan1_app.Init.TxFifoQueueElmtsNbr = 8;
     hfdcan1_app.Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
     hfdcan1_app.Init.TxElmtSize = FDCAN_DATA_BYTES_8;
+#if HYDRA_FDCAN1_KERNEL_CLOCK_SELECTED
+    BrainHalRequire(Fdcan1Kernel_Select());
+#endif
     BrainHalRequire(HAL_FDCAN_Init(&hfdcan1_app));
 
     FDCAN_FilterTypeDef sf;
     sf.IdType = FDCAN_STANDARD_ID;
-    sf.FilterIndex = 0;
+    sf.FilterIndex = BRAIN_FILTER_STACKA;
     sf.FilterType = FDCAN_FILTER_MASK;
     sf.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
     sf.FilterID1 = BRAIN_STACKA_FILTER_ID; /* same two filters as the bootloader: the window of all 8 slots and the emergency stop, everything else rejected by the peripheral */
     sf.FilterID2 = BRAIN_STACKA_FILTER_MASK;
     BrainHalRequire(HAL_FDCAN_ConfigFilter(&hfdcan1_app, &sf));
-    sf.FilterIndex = 1;
+    sf.FilterIndex = BRAIN_FILTER_ESTOP;
     sf.FilterID1 = BRAIN_ESTOP_CAN_ID;
     sf.FilterID2 = 0x7FF; /* exact match */
     BrainHalRequire(HAL_FDCAN_ConfigFilter(&hfdcan1_app, &sf));
 #if HYDRA_ZONES_CAN_FILTER
-    sf.FilterIndex = 2;
+    sf.FilterIndex = BRAIN_FILTER_ZONES;
     sf.FilterID1 = ZONES_CAN_ID;
     sf.FilterID2 = 0x7FF; /* exact match */
     BrainHalRequire(HAL_FDCAN_ConfigFilter(&hfdcan1_app, &sf));

@@ -379,6 +379,20 @@ def host_cases(root: str) -> list[Case]:
             sources=("src/mcu_stm32h757/CM7/Fdcan1Start.c",),
         )
     )
+    cases.append(_t("boot_link host logic tests passed", "host_tests_boot_link", "test_boot_link", [CM4_BOOT]))
+    cases.append(_t("boot_relay_wait host logic tests passed", "host_tests_boot_relay_wait", "test_boot_relay_wait", ["tests/stubs/h7protocol", CM4_BOOT, CM4, H757_COMMON], **GNU))
+    for name, defines in (("zones_on", ["-DHYDRA_ZONES_CAN_FILTER=1"]), ("zones_off", ["-DHYDRA_ZONES_CAN_FILTER=0"]), ("clock_as_reset", ["-DHYDRA_FDCAN1_KERNEL_CLOCK_EXPLICIT=0"])):
+        cases.append(
+            _t(
+                f"kinematic_brain_can host logic tests passed ({name})",
+                f"host_tests_kinematic_brain_can_{name}",
+                "test_kinematic_brain_can",
+                ["tests/stubs/h7braincan", CM4, CM4_BOOT, H757_COMMON],
+                defines,
+                sources=(f"{CM4}/KinematicBrainCan.c",),
+                **GNU,
+            )
+        )
     cases.append(_t("task_watchdog host logic tests passed", "host_tests_task_watchdog", "test_task_watchdog", ["tests", CM4]))
     cases.append(_t("slot_scan_node host logic tests passed", "host_tests_slot_scan_node", "test_slot_scan_node", ["tests", G474_BOOT]))
     cases.append(
@@ -400,6 +414,33 @@ def host_cases(root: str) -> list[Case]:
             ["tests/stubs/ui_library", "src/mcu_stm32h757/CM7", H757_COMMON],
             ["-DHYDRA_UI_TASK=1", "-DHYDRA_UI_LIBRARY_DOUBLE=1"],
             sources=("src/mcu_stm32h757/CM7/UiTask.c",),
+        )
+    )
+    cases.append(
+        _t(
+            "head_link host logic tests passed",
+            "host_tests_head_link",
+            "test_head_link",
+            [G474],
+            [],
+        )
+    )
+    cases.append(
+        _t(
+            "flash_wait host logic tests passed",
+            "host_tests_flash_wait",
+            "test_flash_wait",
+            ["src/mcu_stm32h757/Common"],
+            [],
+        )
+    )
+    cases.append(
+        _t(
+            "boot_tick host logic tests passed",
+            "host_tests_boot_tick",
+            "test_boot_tick",
+            ["src/mcu_stm32h757/Common"],
+            [],
         )
     )
     cases.append(
@@ -871,6 +912,32 @@ def bootloader_cases(root: str) -> list[Case]:
                         **GNU,
                     )
                 )
+    for core in ("CM4", "CM7"):
+        for two_sectors in (0, 1):
+            cases.append(
+                _t(
+                    f"H745 {core} metadata log with unreadable flash host logic tests passed (HYDRA_META_AB={two_sectors})",
+                    f"host_tests_flash_ecc_{core}_{two_sectors}",
+                    "test_flash_ecc",
+                    ("tests/stubs", f"src/mcu_stm32h757/{core}/boot"),
+                    ["-DFLASH_ECC_TEST_HOOKS", f"-DHYDRA_META_AB={two_sectors}"],
+                    rerun_on_failure=True,
+                    **GNU,
+                )
+            )
+    for core in ("CM4", "CM7"):
+        cases.append(
+            _t(
+                f"H745 {core} bootloader update flow host logic tests passed",
+                f"host_tests_bootloader_h745_{core}_update",
+                "test_bootloader_h745_update_host",
+                ("tests/stubs/h7protocol", f"src/mcu_stm32h757/{core}/boot", H757_COMMON, f"src/mcu_stm32h757/{core}", "src/mcu_stm32h757", "tests"),
+                [f"-DHYDRA_TEST_{core}"],
+                sources=(f"src/mcu_stm32h757/{core}/boot/bootloader_crypto.c",),
+                rerun_on_failure=True,
+                **GNU,
+            )
+        )
     for d in BOOT_DIRS:
         for test in ("test_image_header", "test_update_verify", "test_format2_decision"):
             cases.append(
@@ -1131,6 +1198,11 @@ class Stage2:
     def gcc(self, flags: Sequence[str], *rest: str) -> int:
         return self.run(["arm-none-eabi-gcc", *flags, *rest], False)
 
+    def compiled(self, what: str, flags: Sequence[str], *rest: str) -> None:
+        """One unit of the firmware. Whatever fails to compile stops the build: a link would otherwise take the object left by an earlier one."""
+        if self.gcc(flags, *rest) != 0:
+            self.finish_failure(f"{what} failed to compile - see errors above")
+
     def component_version(self, header: str, prefix: str, label: str) -> None:
         parts = [get_version_macro(header, f"{prefix}_{part}") for part in ("MAJOR", "MINOR", "PATCH")]
         self.r.ok(f"{label} is at v{'.'.join(parts)} (source unchanged)")
@@ -1161,8 +1233,12 @@ class Stage2:
 
     def build_bin_hex(self, elf: str) -> None:
         stem = elf[: -len(".elf")] if elf.endswith(".elf") else elf
-        self.run(["arm-none-eabi-objcopy", "-O", "binary", elf, f"{stem}.bin"], False)
-        self.run(["arm-none-eabi-objcopy", "-O", "ihex", elf, f"{stem}.hex"], False)
+        for kind, extension in (("binary", "bin"), ("ihex", "hex")):
+            image = f"{stem}.{extension}"
+            if os.path.isfile(image):
+                os.remove(image)
+            if self.run(["arm-none-eabi-objcopy", "-O", kind, elf, image], False) != 0:
+                self.finish_failure(f"{os.path.basename(image)} could not be made from the linked program - see errors above")
 
     def text_size(self, elf: str) -> str:
         lines = [line for line in self.b.capture(["arm-none-eabi-size", elf]).splitlines() if line.strip()]
@@ -1312,8 +1388,8 @@ class Stage2:
             self.finish_failure("one or more HAL modules failed to compile - see errors above")
         self.cp(f"{g4}/vendor/cmsis_device_g4/Source/Templates/gcc/startup_stm32g474xx.s", f"{g4}/app")
         self.cp(f"{g4}/vendor/cmsis_device_g4/Source/Templates/system_stm32g4xx.c", f"{g4}/app")
-        self.gcc(self.cflags_g4, "-x", "assembler-with-cpp", "-c", f"{g4}/app/startup_stm32g474xx.s", "-o", f"{g4}/app/startup.o")
-        self.gcc(self.cflags_g4, "-x", "c", "-c", f"{g4}/app/system_stm32g4xx.c", "-o", f"{g4}/app/system_stm32g4xx.o")
+        self.compiled("startup_stm32g474xx.s", self.cflags_g4, "-x", "assembler-with-cpp", "-c", f"{g4}/app/startup_stm32g474xx.s", "-o", f"{g4}/app/startup.o")
+        self.compiled("system_stm32g4xx.c", self.cflags_g4, "-x", "c", "-c", f"{g4}/app/system_stm32g4xx.c", "-o", f"{g4}/app/system_stm32g4xx.o")
         r.ok("startup + system files compiled")
         if self.compile_freertos(self.cflags_g4_app, f"{self.freertos}/portable/GCC/ARM_CM4F", f"{g4}/freertos_obj"):
             r.ok("FreeRTOS kernel (ARM_CM4F port) compiled for Robot Controller Board")
@@ -1351,8 +1427,8 @@ class Stage2:
         self.component_version(header, "FIRMWARE_VERSION", "Robot Controller Board application")
         for path in sh_glob(f"{g4}/app_obj", "*.o"):
             os.remove(path)
-        self.gcc(self.cflags_g4_app, f"-I{src}", "-x", "c", "-c", f"{src}/STM32G474RE_main.c", "-o", f"{g4}/app_obj/STM32G474RE_main.o")
-        self.gcc(self.cflags_g4_app, f"-I{src}", f"-I{src}/boot", "-x", "c", "-c", f"{src}/RobotControllerRelay.c", "-o", f"{g4}/app_obj/RobotControllerRelay.o")
+        self.compiled("STM32G474RE_main.c", self.cflags_g4_app, f"-I{src}", "-x", "c", "-c", f"{src}/STM32G474RE_main.c", "-o", f"{g4}/app_obj/STM32G474RE_main.o")
+        self.compiled("RobotControllerRelay.c", self.cflags_g4_app, f"-I{src}", f"-I{src}/boot", "-x", "c", "-c", f"{src}/RobotControllerRelay.c", "-o", f"{g4}/app_obj/RobotControllerRelay.o")
         self.makedirs(f"{g4}/app_check")
         switches = ["-DHYDRA_HEALTH_FRAME=1", "-DHYDRA_INIT_FAULT_LATCH=1", "-DHYDRA_BOOT_REPORT=1", "-DHYDRA_FDCAN_KERNEL_CLOCK_EXPLICIT=1"]
         if self.gcc(
@@ -1385,6 +1461,11 @@ class Stage2:
             f"{h7}/vendor", f"{h7}/common/HAL_Include", f"{h7}/common/CMSIS_Include", f"{h7}/hal_src", f"{h7}/hal_obj", f"{h7}/cm7", f"{h7}/cm4",
             f"{h7}/cm7_boot_obj", f"{h7}/cm7_app_obj", f"{h7}/cm4_boot_obj", f"{h7}/cm4_app_obj", f"{h7}/cm7_freertos_obj", f"{h7}/cm4_freertos_obj",
         )
+        # nothing of an earlier build is linked: a unit that no longer compiles, or no longer exists, must not leave its object behind
+        for folder in ("cm7_boot_obj", "cm7_app_obj", "cm4_boot_obj", "cm4_app_obj"):
+            for pattern in ("*.o", "*.elf", "*.bin", "*.hex"):
+                for path in sh_glob(f"{h7}/{folder}", pattern):
+                    os.remove(path)
         self.fetch("hal", H7_HAL_REPO, H7_HAL_TAG, f"{h7}/vendor/hal", "HAL driver already cached at build/h745/vendor/hal", f"Fetching STM32H7xx HAL driver ({H7_HAL_TAG})...", "HAL driver fetched")
         self.fetch(
             "cmsis_device",
@@ -1440,8 +1521,8 @@ class Stage2:
             core_dir = f"{h7}/{lower}"
             self.cp(f"{h7}/vendor/cmsis_device_h7/Source/Templates/gcc/startup_stm32h757xx.s", core_dir)
             self.cp(f"{h7}/vendor/cmsis_device_h7/Source/Templates/system_stm32h7xx_dualcore_boot_cm4_cm7.c", f"{core_dir}/system_stm32h7xx.c")
-            self.gcc(flags, "-x", "assembler-with-cpp", "-c", f"{core_dir}/startup_stm32h757xx.s", "-o", f"{core_dir}/startup.o")
-            self.gcc(flags, "-x", "c", "-c", f"{core_dir}/system_stm32h7xx.c", "-o", f"{core_dir}/system_stm32h7xx.o")
+            self.compiled(f"{core}: startup_stm32h757xx.s", flags, "-x", "assembler-with-cpp", "-c", f"{core_dir}/startup_stm32h757xx.s", "-o", f"{core_dir}/startup.o")
+            self.compiled(f"{core}: system_stm32h7xx.c", flags, "-x", "c", "-c", f"{core_dir}/system_stm32h7xx.c", "-o", f"{core_dir}/system_stm32h7xx.o")
             r.ok(f"{core}: startup + system files compiled")
         self.cflags_cm7 = self.h7_flags("CM7")
         self.cflags_cm4 = self.h7_flags("CM4")
@@ -1479,7 +1560,7 @@ class Stage2:
         self.stage(f"{h7}/cm7_boot_obj", name)
         r.ok(f"{name}.bin/.hex/.elf built ({self.text_size(elf)} bytes text)")
         self.component_version(header, "FIRMWARE_VERSION", "Kinematic Brain CM7 application")
-        self.gcc(self.cflags_cm7_app, f"-I{src}", "-x", "c", "-c", f"{src}/STM32H757XI_CM7_main.c", "-o", f"{h7}/cm7_app_obj/STM32H757XI_CM7_main.o")
+        self.compiled("STM32H757XI_CM7_main.c", self.cflags_cm7_app, f"-I{src}", "-x", "c", "-c", f"{src}/STM32H757XI_CM7_main.c", "-o", f"{h7}/cm7_app_obj/STM32H757XI_CM7_main.o")
         name = f"HYDRA_KB_CM7_APP_{self.version_tag(header, 'FIRMWARE_VERSION')}"
         elf = f"{h7}/cm7_app_obj/{name}.elf"
         objects = [
@@ -1513,9 +1594,9 @@ class Stage2:
         r.ok(f"{name}.bin/.hex/.elf built ({self.text_size(elf)} bytes text)")
         self.component_version(header, "FIRMWARE_VERSION", "Kinematic Brain CM4 application")
         app = self.cflags_cm4_app
-        self.gcc(app, f"-I{src}", f"-I{src}/boot", "-x", "c", "-c", f"{src}/STM32H757XI_CM4_main.c", "-o", f"{h7}/cm4_app_obj/STM32H757XI_CM4_main.o")
-        self.gcc(app, f"-I{src}", f"-I{src}/boot", *self.common_inc, "-x", "c", "-c", f"{src}/KinematicBrainCan.c", "-o", f"{h7}/cm4_app_obj/KinematicBrainCan.o")
-        self.gcc(app, f"-I{src}", f"-I{src}/boot", "-x", "c", "-c", f"{src}/SpiApp.c", "-o", f"{h7}/cm4_app_obj/SpiApp.o")
+        self.compiled("STM32H757XI_CM4_main.c", app, f"-I{src}", f"-I{src}/boot", "-x", "c", "-c", f"{src}/STM32H757XI_CM4_main.c", "-o", f"{h7}/cm4_app_obj/STM32H757XI_CM4_main.o")
+        self.compiled("KinematicBrainCan.c", app, f"-I{src}", f"-I{src}/boot", *self.common_inc, "-x", "c", "-c", f"{src}/KinematicBrainCan.c", "-o", f"{h7}/cm4_app_obj/KinematicBrainCan.o")
+        self.compiled("SpiApp.c", app, f"-I{src}", f"-I{src}/boot", "-x", "c", "-c", f"{src}/SpiApp.c", "-o", f"{h7}/cm4_app_obj/SpiApp.o")
         self.makedirs(f"{h7}/cm4_app_check")
         all_switches = [
             "-DHYDRA_SPI_SYSTEM=1", "-DHYDRA_SPI_STOP_COMMAND=1", "-DHYDRA_SPI_APP=1", "-DHYDRA_SPI_REQUIRE_CRC=1", "-DHYDRA_SPI_ZONES_HEARTBEAT=1",

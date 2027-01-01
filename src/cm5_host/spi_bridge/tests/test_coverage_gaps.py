@@ -413,7 +413,7 @@ class BusyAndFailedTests(unittest.TestCase):
                 return error.code, json.loads(error.read())
 
     def test_every_route_that_uses_the_link_answers_409_while_another_operation_holds_it(self):
-        flash = "/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1" + SIG_Q
+        flash = "/flash?tier=2&slot=0&hardware_id=0x48374334&version_major=0&version_minor=1&version_patch=0" + SIG_Q
         routes = (
             ("/version?tier=2&slot=0", None, "GET"),
             ("/counters?tier=2&slot=0", None, "GET"),

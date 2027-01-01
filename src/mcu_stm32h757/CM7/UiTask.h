@@ -27,6 +27,7 @@
 typedef struct {
     uint32_t (*now_ms)(void);             /* the millisecond counter of the board */
     int (*copy_job)(const Dma2dJob *job); /* runs one DMA2D copy and waits; 0 on success (DisplayLtdc_RunJob == DISPLAYLTDC_OK) */
+    void (*touch_point)(int x, int y, int pressed); /* may be NULL; every point of each touch frame (UiRuntimeTask_TouchPoint) */
 } UiTaskPorts;
 
 /* Starts the panel, creates the display and the input of the library. `render_buf` (and `render_buf2` when the configuration asks for two buffers) hold the bytes of

@@ -19,7 +19,7 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Hardware-CERN%20OHL--S-orange.svg" alt="Hardware">
   <img src="https://img.shields.io/badge/Language-C11-00599C.svg" alt="Language">
   <img src="https://img.shields.io/badge/Platform-STM32H757-003551.svg" alt="Platform">
-  <img src="https://img.shields.io/badge/Tests-1781%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1793%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.3.8-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-FFB020.svg" alt="Maturity">
 </p>
@@ -40,10 +40,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versione | `0.3.8` |
 | Maturità | Impalcatura |
-| Test | 1781 (`python -m unittest discover -s tests -p 'test_*.py'`) |
+| Test | 1793 (`python -m unittest discover -s tests -p 'test_*.py'`) |
 | Tecnologia | STM32H757 (dual-core) / STM32G474 / FreeRTOS (AMP) / FDCAN in classic mode with no FD frames / SWD/JTAG |
 | Destinazione | Una scheda con microcontrollore (il firmware); compilato su un PC |
-| Su hardware reale | In uso quotidiano su hardware reale: la verifica di onestà di questo README indica dove |
+| Su hardware reale | Eseguito su un banco di prova: la verifica di onestà di questo README indica quali parti hanno girato su hardware reale |
 
 **Vai a:** [Panoramica](#-panoramica) · [Architettura](#-architettura) · [Funzionalità](#-funzionalità) · [Sicurezza e protezione](#-sicurezza-e-protezione) · [Interfacce](#-interfacce) · [Configurazione](#-configurazione) · [Avvio rapido](#-avvio-rapido) · [Test](#-test) · [Risoluzione dei problemi](#-risoluzione-dei-problemi) · [Struttura del repository](#-struttura-del-repository) · [Progetti correlati](#-progetti-correlati)
 
@@ -56,8 +56,8 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 | Area | Stato | Cosa significa qui |
 |---|---|---|
 | Software | 🟠 | Solo struttura e primi pezzi; gran parte del lavoro è ancora da fare |
-| Test | 🟡 | 1781 test automatici, eseguiti a ogni modifica |
-| Hardware reale | 🟡 | In uso quotidiano su hardware reale: la verifica di onestà di questo README indica dove |
+| Test | 🟡 | 1793 test automatici, eseguiti a ogni modifica |
+| Hardware reale | 🟡 | Eseguito su un banco di prova: la verifica di onestà di questo README indica quali parti hanno girato su hardware reale |
 | Documentazione | 🟡 | README in otto lingue, verificato rispetto al manifesto a ogni modifica |
 
 ## 🎯 Panoramica
@@ -243,7 +243,7 @@ target `g474`/`h745`/default, 0 errori) - non un elenco teorico:
 
 ## 🧪 Test
 
-1781 test automatici si eseguono con `python -m unittest discover -s tests -p 'test_*.py'`. Quel numero somma i test dei sorgenti del firmware, dell'intestazione immagine firmata e degli identificatori CAN e quelli del bridge SPI della CM5 (quelli del bridge SPI si eseguono a parte, con `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` e `-s src/cm5_host/spi_bridge/tests`). La logica C dei bootloader e del relay è verificata da altri programmi compilati con un normale compilatore C host, nel passo 1b di `tools/build_firmware.py`. Nessuno richiede una scheda.
+1793 test automatici si eseguono con `python -m unittest discover -s tests -p 'test_*.py'`. Quel numero somma i test dei sorgenti del firmware, dell'intestazione immagine firmata e degli identificatori CAN e quelli del bridge SPI della CM5 (quelli del bridge SPI si eseguono a parte, con `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` e `-s src/cm5_host/spi_bridge/tests`). La logica C dei bootloader e del relay è verificata da altri programmi compilati con un normale compilatore C host, nel passo 1b di `tools/build_firmware.py`. Nessuno richiede una scheda.
 
 La CI esegue `HYDRA_UMC_CI=1 python tools/ci_validate.py`, che controlla il manifesto, i documenti, gli otto README e le immagini.
 
@@ -340,7 +340,7 @@ HYDRA-UMC/
 
 ## 🗺️ Roadmap e limiti noti
 
-Ciò che esiste oggi si limita ai tre bootloader, alle applicazioni di comunicazione di CM4 e G474 e al bridge SPI lato CM5; il resto della specifica è progetto. Nessuna scheda propria è stata assemblata o provata, le due cartelle di scheda non contengono ancora uno schema, e le applicazioni sono smoke test FreeRTOS che commutano un pin, non il firmware di movimento, visione e relay. Bootloader e bridge sono stati provati su un computer host, mai sui chip reali.
+Ciò che esiste oggi si limita ai tre bootloader, alle applicazioni di comunicazione di CM4 e G474 e al bridge SPI lato CM5; il resto della specifica è progetto. Nessuna scheda propria è stata assemblata o provata, le due cartelle di scheda non contengono ancora uno schema, e le applicazioni sono smoke test FreeRTOS che commutano un pin, non il firmware di movimento, visione e relay. Bootloader e bridge sono provati su un computer host; il firmware è stato provato al banco con schede Nucleo/G474, senza alcuna scheda di questo progetto assemblata.
 
 ## 🌍 Lingue
 

@@ -26,6 +26,7 @@
 #include "update_signature.h"
 #include "update_verify.h"
 #include "bootloader_trust.h"
+#include "flash_ecc.h"   // flash a power cut left unreadable
 #include "adoption_guard.h" // read-out protection gate for the read-back and the check of the adoption (off by default)
 
 // Classic-frame DLC (0-8) <-> FDCAN HAL's DataLength encoding: the HAL's
@@ -119,8 +120,10 @@ void HandleVersionQuery(void) {
     d[7] = ver_minor;
     FDCAN_Send(g_slot_base + OFS_VERSION_RESPONSE, d, 8);
 
-    uint8_t d2[3] = {BOOTLOADER_VERSION_MAJOR, BOOTLOADER_VERSION_MINOR, BOOTLOADER_VERSION_PATCH};
-    FDCAN_Send(g_slot_base + OFS_BOOTLOADER_VERSION, d2, 3);
+    // The bootloader's own version, then the third number of the installed application: the frame above has no room for it.
+    uint16_t ver_patch = have_meta ? METADATA_PATCH(meta) : 0;
+    uint8_t d2[5] = {BOOTLOADER_VERSION_MAJOR, BOOTLOADER_VERSION_MINOR, BOOTLOADER_VERSION_PATCH, (uint8_t)(ver_patch >> 8), (uint8_t)(ver_patch)};
+    FDCAN_Send(g_slot_base + OFS_BOOTLOADER_VERSION, d2, 5);
 }
 
 // TEC/REC read directly from the FDCAN peripheral's own Error Counter
@@ -149,9 +152,25 @@ static uint8_t StackPointerInValidRAM(uint32_t sp) {
     return (sp >= SRAM_BASE + 0x100UL && sp <= SRAM_BASE + 0x18000UL);
 }
 
+// 1 when the application in flash is the one the metadata describes (size, CRC-32 and SHA-256).
+static uint8_t ApplicationMatchesMetadata(const FirmwareMetadata_t *meta) {
+    if (meta->size == 0 || meta->size > APP_MAX_SIZE) return 0;
+    if (!FlashEcc_Readable((const void*)MAIN_APP_ADDR, meta->size)) return 0;   // not readable is not valid
+
+    uint32_t crc = 0xFFFFFFFFUL;
+    crc = CRC32_Update(crc, (const uint8_t*)MAIN_APP_ADDR, meta->size);
+    crc = CRC32_Finalize(crc);
+    if (crc != meta->crc32) return 0;
+
+    uint8_t actual_digest[32];
+    sha256_prefixed_flash_region(NULL, 0, MAIN_APP_ADDR, meta->size, actual_digest);
+    return digest_constant_time_compare(actual_digest, meta->sha256, 32);
+}
+
 uint8_t ApplicationIsValid(void) {
     FirmwareMetadata_t meta;
     if (!Metadata_Read(&meta)) {
+        if (!FlashEcc_Readable((const void*)MAIN_APP_ADDR, APP_MAX_SIZE)) return 0;   // a cut write may have left words that fault when read
         uint32_t app_stack = *(volatile uint32_t*)MAIN_APP_ADDR;
         if (!StackPointerInValidRAM(app_stack)) return 0;
 
@@ -197,16 +216,7 @@ uint8_t ApplicationIsValid(void) {
         meta = done;
     }
 
-    uint32_t crc = 0xFFFFFFFFUL;
-    crc = CRC32_Update(crc, (const uint8_t*)MAIN_APP_ADDR, meta.size);
-    crc = CRC32_Finalize(crc);
-    if (crc != meta.crc32) return 0;
-
-    uint8_t actual_digest[32];
-    sha256_prefixed_flash_region(NULL, 0, MAIN_APP_ADDR, meta.size, actual_digest);
-    if (!digest_constant_time_compare(actual_digest, meta.sha256, 32)) return 0;
-
-    return 1;
+    return ApplicationMatchesMetadata(&meta);
 }
 
 void JumpToApplication(void) {
@@ -422,6 +432,7 @@ void HandleEndUpdate(uint8_t *data) {
         input.installed.major = (uint16_t)current_meta.version_major;
         input.installed.minor = (uint16_t)current_meta.version_minor;
         input.installed.patch = METADATA_PATCH(current_meta);
+        input.installed_damaged = !ApplicationMatchesMetadata(&current_meta);
     }
 
     ImageHeader2_t header;

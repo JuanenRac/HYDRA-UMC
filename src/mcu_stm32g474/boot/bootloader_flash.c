@@ -201,6 +201,18 @@ _Static_assert(sizeof(MetaRecord_t) == META_RECORD_SIZE, "a metadata record has 
 
 #include "boot_meta_record_impl.h"
 
+#if defined(__arm__) && !defined(FLASH_ECC_TEST_HOOKS)
+volatile uint8_t flash_ecc_nmi_seen;
+
+// A double-word ECC error of the flash raises the NMI: clear it (or it is taken again at once) and remember that the read was bad.
+void FlashEcc_OnNmi(void) {
+    if (FLASH->ECCR & FLASH_ECCR_ECCD) {
+        flash_ecc_nmi_seen = 1;
+        FLASH->ECCR |= FLASH_ECCR_ECCD;
+    }
+}
+#endif
+
 static const MetaRecord_t *meta_slot(uint32_t page, uint32_t index) {
     return (const MetaRecord_t*)(METADATA_ADDR + page * FLASH_PAGE_SIZE + index * META_RECORD_SIZE);
 }
@@ -211,11 +223,11 @@ static uint8_t meta_find_newest(uint32_t *page, uint32_t *index) {
     uint32_t best_generation = 0;
     for (uint32_t p = 0; p < 2u; p++) {
         for (uint32_t i = 0; i < META_RECORD_SLOTS; i++) {
-            const MetaRecord_t *record = meta_slot(p, i);
-            if (!meta_slot_valid(record)) continue;
-            if (!found || record->generation > best_generation) {
+            MetaRecord_t record;
+            if (!meta_load_valid(meta_slot(p, i), &record)) continue;
+            if (!found || record.generation > best_generation) {
                 found = 1;
-                best_generation = record->generation;
+                best_generation = record.generation;
                 *page = p;
                 *index = i;
             }
@@ -230,7 +242,12 @@ uint8_t Metadata_Read(FirmwareMetadata_t *out) {
         memset(out, 0, sizeof(*out));
         return 0;
     }
-    memcpy(out, &meta_slot(page, index)->meta, sizeof(*out));
+    MetaRecord_t record;
+    if (!meta_load_valid(meta_slot(page, index), &record)) {
+        memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    *out = record.meta;
     return 1;
 }
 
@@ -243,15 +260,17 @@ uint8_t Metadata_EraseAndWrite(const FirmwareMetadata_t *meta) {
     uint32_t target_page = 0;
     uint8_t have = meta_find_newest(&page, &index);
     if (have) {
-        const MetaRecord_t *latest = meta_slot(page, index);
+        MetaRecord_t latest;
         // Skip the write entirely if the log already ends with exactly this state - the page has the same endurance as any other.
-        if (memcmp(&latest->meta, meta, sizeof(*meta)) == 0) return 1;
-        generation = latest->generation + 1u;
+        if (meta_load_valid(meta_slot(page, index), &latest)) {
+            if (memcmp(&latest.meta, meta, sizeof(*meta)) == 0) return 1;
+            generation = latest.generation + 1u;
+        }
         target_page = page;
     }
     uint32_t slot = META_RECORD_SLOTS;
     for (uint32_t i = 0; i < META_RECORD_SLOTS; i++) {
-        if (meta_slot_blank(meta_slot(target_page, i))) {
+        if (meta_load_blank(meta_slot(target_page, i))) {
             slot = i;
             break;
         }

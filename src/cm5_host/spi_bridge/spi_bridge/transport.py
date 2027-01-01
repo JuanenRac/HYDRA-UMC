@@ -70,6 +70,9 @@ def frame_seal_state(raw: bytes) -> str:
     return "ok" if crc16_ccitt_false(bytes(raw[:SEAL_SPAN])) == expected else "bad_crc"
 
 
+DEFAULT_READY_TIMEOUT_SECONDS = 0.5  # the longest transceive() waits for the gateway to listen again
+
+
 class SpiOtaTransport(Protocol):
     """The minimal real interface bootloader_client.py depends on."""
 
@@ -103,7 +106,18 @@ class RealSpiOtaTransport:
     STM32H745 clocked back.
     """
 
-    def __init__(self, spi_device: _SpiDevice, data_ready_line: _ReadyLine, *, seal_requests: bool = True, last_sequence: int | None = None):
+    def __init__(
+        self,
+        spi_device: _SpiDevice,
+        data_ready_line: _ReadyLine,
+        *,
+        seal_requests: bool = True,
+        last_sequence: int | None = None,
+        ready_timeout_seconds: float = DEFAULT_READY_TIMEOUT_SECONDS,
+    ):
+        # After each transaction the gateway works on the frame and only then listens again, raising HYDRA_DATA_READY: a transfer sent before that is lost.
+        # `transceive()` waits for that edge for at most `ready_timeout_seconds` (a board whose line is not wired only costs the timeout); 0 does not wait.
+        self._ready_timeout = ready_timeout_seconds
         self._spi = spi_device
         self._data_ready_line = data_ready_line
         self._seal_requests = seal_requests
@@ -117,7 +131,11 @@ class RealSpiOtaTransport:
             # every request is new for the firmware: the sequence moves on, so a retry by the caller is a new request, never a replay
             self._sequence = (self._sequence + 1) & 0xFF
             raw_request = seal_frame(raw_request, self._sequence)
+        if self._ready_timeout > 0:
+            self._data_ready_line.event_wait(0)  # drop the edges raised before this transaction
         raw_response = bytes(self._spi.xfer2(list(raw_request)))
+        if self._ready_timeout > 0:
+            self._data_ready_line.event_wait(self._ready_timeout)
         if len(raw_response) != SPI_FRAME_SIZE:
             raise OSError(f"SPI transfer returned {len(raw_response)} bytes, expected {SPI_FRAME_SIZE}")
         if frame_seal_state(raw_response) == "bad_crc":
@@ -147,6 +165,7 @@ def open_spi_transport(
     data_ready_line_offset: int,
     *,
     spi_speed_hz: int = 10_000_000,
+    ready_timeout_seconds: float = DEFAULT_READY_TIMEOUT_SECONDS,
 ) -> RealSpiOtaTransport:
     """Open a real SPI1 link + HYDRA_DATA_READY GPIO line. The only place
     this module imports spidev/gpiod.
@@ -198,7 +217,7 @@ def open_spi_transport(
         def release(self) -> None:
             data_ready_request.release()
 
-    return RealSpiOtaTransport(spi, _DataReadyLine())
+    return RealSpiOtaTransport(spi, _DataReadyLine(), ready_timeout_seconds=ready_timeout_seconds)
 
 
 def _parse_spidev_path(spi_device_path: str) -> tuple[int, int]:

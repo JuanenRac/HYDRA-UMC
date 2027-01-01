@@ -68,6 +68,16 @@ uint8_t HandleStartUpdate(uint8_t *data) {
         CAN_SendVerifyFailReason(VERIFY_FAIL_REASON_HARDWARE_ID);
         return 0;
     }
+    // A copy still pending from the last update is given up before the staging area is erased: after a power cut the start-up would otherwise copy an
+    // erased area over the application. The application then no longer matches its metadata, and the same version repairs it.
+    FirmwareMetadata_t stored;
+    if (Metadata_Read(&stored) && stored.state == META_STATE_COPY_PENDING) {
+        stored.state = META_STATE_APP_VALID;
+        if (!Metadata_EraseAndWrite(&stored)) {
+            CAN_SendStatus(STATUS_ERROR);
+            return 0;
+        }
+    }
     update_total_size = requested_size;
 
     uint32_t pages_needed = (update_total_size + FLASH_PAGE_SIZE - 1) / FLASH_PAGE_SIZE;

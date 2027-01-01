@@ -20,4 +20,7 @@ uint8_t Flash_CopyRegion(uint32_t dest_addr, uint32_t src_addr, uint32_t total_l
 uint8_t Metadata_Read(FirmwareMetadata_t *out);
 uint8_t Metadata_EraseAndWrite(const FirmwareMetadata_t *meta);
 
+// Called by NMI_Handler: the NMI of a double-word ECC error of the flash (flash_ecc.h).
+void FlashEcc_OnNmi(void);
+
 #endif // BOOTLOADER_FLASH_H

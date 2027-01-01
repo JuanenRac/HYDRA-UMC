@@ -156,6 +156,9 @@ class RelayedTransport:
     already-open, directly-reachable Tier 1 transport - see this module's
     own docstring for the real RELAY_SEND/RELAY_RECV wire format."""
 
+    # transceive() returns the answer to the frame it was given (it drains RELAY_RECV itself), unlike the direct SPI link.
+    synchronous_answers = True
+
     def __init__(self, underlying: SpiOtaTransport, tier1_target_tier: int, tier1_target_slot: int):
         self._underlying = underlying
         self._tier1_target_tier = tier1_target_tier

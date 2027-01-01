@@ -19,7 +19,7 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Hardware-CERN%20OHL--S-orange.svg" alt="Hardware">
   <img src="https://img.shields.io/badge/Language-C11-00599C.svg" alt="Language">
   <img src="https://img.shields.io/badge/Platform-STM32H757-003551.svg" alt="Platform">
-  <img src="https://img.shields.io/badge/Tests-1781%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1793%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.3.8-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-FFB020.svg" alt="Maturity">
 </p>
@@ -40,10 +40,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.3.8` |
 | 成熟度 | 雏形 |
-| 测试 | 1781 (`python -m unittest discover -s tests -p 'test_*.py'`) |
+| 测试 | 1793 (`python -m unittest discover -s tests -p 'test_*.py'`) |
 | 技术栈 | STM32H757 (dual-core) / STM32G474 / FreeRTOS (AMP) / FDCAN in classic mode with no FD frames / SWD/JTAG |
 | 目标 | 微控制器板（固件）；在电脑上构建 |
-| 真实硬件 | 在真实硬件上日常使用：本 README 中的诚实性检查说明了在哪里 |
+| 真实硬件 | 已在试验台上运行：本 README 中的诚实性检查说明了哪些部分在真实硬件上运行过 |
 
 **跳转：** [概述](#-概述) · [架构](#-架构) · [功能](#-功能) · [安全与防护](#-安全与防护) · [接口](#-接口) · [配置](#-配置) · [快速开始](#-快速开始) · [测试](#-测试) · [故障排除](#-故障排除) · [仓库结构](#-仓库结构) · [相关项目](#-相关项目)
 
@@ -56,8 +56,8 @@ GPL-3.0-or-later - see LICENSE
 | 领域 | 状态 | 在这里的含义 |
 |---|---|---|
 | 软件 | 🟠 | 目前只有结构和最初的部分，大部分工作尚未完成 |
-| 测试 | 🟡 | 1781 项自动测试，每次变更都会运行 |
-| 真实硬件 | 🟡 | 在真实硬件上日常使用：本 README 中的诚实性检查说明了在哪里 |
+| 测试 | 🟡 | 1793 项自动测试，每次变更都会运行 |
+| 真实硬件 | 🟡 | 已在试验台上运行：本 README 中的诚实性检查说明了哪些部分在真实硬件上运行过 |
 | 文档 | 🟡 | 八种语言的 README，每次变更都会与清单核对 |
 
 ## 🎯 概述
@@ -224,7 +224,7 @@ python -m unittest discover -s tests -p 'test_*.py'  # the Python tests of the f
 
 ## 🧪 测试
 
-运行 `python -m unittest discover -s tests -p 'test_*.py'` 会执行 1781 个自动测试。 该数字包括固件源码、签名镜像头和 CAN 标识符的测试以及 CM5 SPI 桥的测试（SPI 桥的测试单独用 `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` 和 `-s src/cm5_host/spi_bridge/tests` 运行）。引导程序和中继的 C 逻辑还由另外一些程序检查，它们在 `tools/build_firmware.py` 的 1b 步骤中用普通的主机 C 编译器编译。它们都不需要电路板。
+运行 `python -m unittest discover -s tests -p 'test_*.py'` 会执行 1793 个自动测试。 该数字包括固件源码、签名镜像头和 CAN 标识符的测试以及 CM5 SPI 桥的测试（SPI 桥的测试单独用 `PYTHONPATH=src/cm5_host/spi_bridge:src/cm5_host/spi_bridge/tests` 和 `-s src/cm5_host/spi_bridge/tests` 运行）。引导程序和中继的 C 逻辑还由另外一些程序检查，它们在 `tools/build_firmware.py` 的 1b 步骤中用普通的主机 C 编译器编译。它们都不需要电路板。
 
 CI 运行 `HYDRA_UMC_CI=1 python tools/ci_validate.py`，检查清单、文档、八个 README 和图片。
 
@@ -295,7 +295,7 @@ HYDRA-UMC/
 
 ## 🗺️ 路线图与已知限制
 
-目前已有的仅限于三个引导程序、CM4 和 G474 的通信应用以及 CM5 一侧的 SPI 桥；规格的其余部分都是设计。尚未装配或测试任何自制电路板，两个电路板文件夹还没有原理图，应用是只切换一个引脚的 FreeRTOS 冒烟测试，而不是运动、视觉和中继固件。引导程序和桥只在主机上测试过，从未在真实芯片上测试。
+目前已有的仅限于三个引导程序、CM4 和 G474 的通信应用以及 CM5 一侧的 SPI 桥；规格的其余部分都是设计。尚未装配或测试任何自制电路板，两个电路板文件夹还没有原理图，应用是只切换一个引脚的 FreeRTOS 冒烟测试，而不是运动、视觉和中继固件。引导程序和桥在主机上测试；固件已在试验台上用 Nucleo/G474 开发板试过，本设计的电路板尚未装配。
 
 ## 🌍 语言
 

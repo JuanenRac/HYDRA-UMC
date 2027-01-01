@@ -30,6 +30,7 @@
 #include "estop_can.h"               /* the emergency stop on identifier 0x001 (docs/ESTOP_CAN.md) */
 #include "estop_announce.h"          /* the silence of the brain announced to the tool head on 0x002, passed on as it is (off by default) */
 #include "estop_input.h"             /* the physical stop input and the stop category of each axis */
+#include "head_link.h"               /* the stop owed to the tool head when its link fails */
 #include "machine_config.h"          /* generated from config/machine.cfg */
 #include "can_standby.h"           /* the pins of the CAN transceiver standby lines (PC5, PC8) */
 #include "fdcan_clock.h"            /* the explicit kernel clock of the FDCAN (off by default) */
@@ -51,6 +52,7 @@ static uint8_t estop_last_latched = 1;
 static uint32_t estop_state_last_ms;
 #define ESTOP_STATE_HEARTBEAT_MS 100u
 static void EstopInputGpio_Init(void);
+static HeadLink_t head_link;          /* FDCAN2, the link to the tool head */
 static EstopInput_t estop_input;      /* the physical stop loop, normally closed; starts tripped */
 static StopPolicy_t stop_policy;      /* which axes are cut at once and which decelerate first */
 static uint16_t estop_local_seq;      /* sequence of the stop frames this board sends from its own input */
@@ -498,7 +500,7 @@ static void EstopLocalTrip(uint32_t now, uint8_t announce)
     estop_local_sent_once = 1;
     estop_local_seq++;
     SendClassicFrame(&hfdcan1_app, RELAY_ESTOP_CAN_ID, frame, 8);
-    SendClassicFrame(&hfdcan2_app, RELAY_ESTOP_CAN_ID, frame, 8);
+    HeadLink_OnStopOffered(&head_link, SendClassicFrame(&hfdcan2_app, RELAY_ESTOP_CAN_ID, frame, 8));
 }
 
 /* A frame on the emergency stop identifier: the node state machine decides, the drivers go off at once when it is latched, and the frame is passed
@@ -510,7 +512,8 @@ static void ServiceEstopFrame(const uint8_t data[8], uint8_t dlc)
     EstopNode_OnFrame(&estop_node, now, data, length);
     if (estop_input.tripped) EstopLocalTrip(now, 0); /* a RELEASE cannot unlatch the board while the loop is open */
     EstopApplyOutputs(now);
-    SendClassicFrame(&hfdcan2_app, RELAY_ESTOP_CAN_ID, data, length);
+    const uint8_t taken = SendClassicFrame(&hfdcan2_app, RELAY_ESTOP_CAN_ID, data, length);
+    if (length == 8u && data[0] == ESTOP_KIND_TRIP) HeadLink_OnStopOffered(&head_link, taken);
     if (length == 8u && data[0] == ESTOP_KIND_RELEASE) estop_state_due = 1; /* the brain waits for this answer to every RELEASE */
 }
 
@@ -530,7 +533,17 @@ static void EstopHousekeeping(void)
         EstopNode_OnBusOff(&estop_node);
         CLEAR_BIT(hfdcan1_app.Instance->CCCR, FDCAN_CCCR_INIT); /* start the recovery; the bus coming back releases nothing */
     }
+    /* The link to the tool head is watched the same way: while it is down a stop cannot reach the head, so the board latches, restarts the controller and owes the head a stop. */
+    if (HAL_FDCAN_GetProtocolStatus(&hfdcan2_app, &protocol) == HAL_OK) {
+        if (HeadLink_Pass(&head_link, protocol.BusOff != 0u)) EstopNode_OnBusOff(&estop_node);
+        if (protocol.BusOff) CLEAR_BIT(hfdcan2_app.Instance->CCCR, FDCAN_CCCR_INIT);
+    }
     EstopApplyOutputs(now);
+    if (HeadLink_StopDue(&head_link, estop_node.latched)) {
+        uint8_t trip[8];
+        Estop_Encode(trip, ESTOP_KIND_TRIP, ESTOP_REASON_BUS_FAULT, (uint8_t)(ESTOP_SOURCE_SLOT_FIRST + slot_board_id), estop_node.epoch, estop_local_seq++);
+        HeadLink_OnStopOffered(&head_link, SendClassicFrame(&hfdcan2_app, RELAY_ESTOP_CAN_ID, trip, 8));
+    }
     if (estop_node.latched != estop_last_latched) {
         estop_last_latched = estop_node.latched;
         estop_state_due = 1;

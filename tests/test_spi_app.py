@@ -140,6 +140,14 @@ class TwinFollowsTheContract(unittest.TestCase):
         can = text(CM4 / "KinematicBrainCan.c")
         self.assertEqual(can.count("ZonesFilter_Holds("), 2, "in the periodic stop work and in the request of a release")
 
+    def test_the_spi_task_sleeps_while_the_master_is_silent(self):
+        driver = text(CM4 / "SpiApp.c")
+        self.assertNotIn("HAL_SPI_TransmitReceive(", driver, "a polled transfer keeps the task of the stack bus waiting")
+        self.assertIn("HAL_SPI_TransmitReceive_IT(", driver)
+        self.assertIn("ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(SPI_APP_TRANSFER_TIMEOUT_MS))", driver)
+        self.assertIn("void SPI1_IRQHandler(void)", driver)
+        self.assertLess(driver.index("HAL_SPI_TransmitReceive_IT("), driver.index("SPI_APP_DATA_READY_PIN, GPIO_PIN_SET"), "data ready only once armed")
+
     def test_the_clock_of_the_heartbeat_wraps(self):
         app = self.full()
         app.on_receive(spi_frame.build(0, 0, spi_system.ZONES_HEARTBEAT, b"ZONE", 1))

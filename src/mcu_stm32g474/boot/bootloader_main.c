@@ -362,6 +362,7 @@ int main(void) {
     }
 
     CAN_SendStatus(STATUS_LISTENING);
+    uint8_t update_session = 0;   // an accepted update that has not been settled yet (boot_decision.h)
     while (1) {
         HAL_IWDG_Refresh(&hiwdg);
         BootScanPoll();
@@ -425,6 +426,11 @@ int main(void) {
             update_failed = 0;
             CAN_SendStatus(STATUS_LISTENING);
         }
+
+        // An update that did not happen gives the board back to its application, when that is still good.
+        if (BootDecision_GiveBack(&update_session, update_in_progress, update_failed, HAL_GetTick() - update_last_activity_tick) && ApplicationIsValid()) {
+            NVIC_SystemReset();
+        }
     }
 }
 
@@ -441,7 +447,7 @@ void HardFault_Handler(void) {
 void MemManage_Handler(void) { while (1) { } }
 void BusFault_Handler(void) { while (1) { } }
 void UsageFault_Handler(void) { while (1) { } }
-void NMI_Handler(void) { }
+void NMI_Handler(void) { FlashEcc_OnNmi(); }
 void SVC_Handler(void) { }
 void DebugMon_Handler(void) { }
 void PendSV_Handler(void) { }

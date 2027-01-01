@@ -58,6 +58,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "stm32h7xx_hal.h"
+#include "../Common/flash_wait.h"
 #include "KinematicBrainCan.h"
 #include "SpiApp.h"          /* the SPI service for the CM5 (off by default: HYDRA_SPI_APP) */
 #include "IpcServer.h"       /* the server of the mailbox for the gateway of the CM7 (off by default: HYDRA_CM4_MAILBOX_SERVER) */
@@ -93,7 +94,7 @@ static IWDG_HandleTypeDef hiwdg;
  * AHB (HCLK, this core's own bus/CPU clock) = SYSCLK/2 = 240MHz via
  * D1CPRE=1/HPRE=2, matching the BOM's own real Cortex-M4 target exactly.
  * APB1/2/3/4 = HCLK/2 = 120MHz, at H7's own real 120MHz APB ceiling.
- * VOS0 (highest performance regulator scale) + 2WS flash latency are the
+ * VOS0 (highest performance regulator scale) + the flash wait states of flash_wait.h are the
  * real documented prerequisites for running SYSCLK at 480MHz.
  *
  * Verify against RM0399 (or a real HAL_RCC_OscConfig/ClockConfig return
@@ -141,7 +142,9 @@ static void SystemClock_Config(void)
   clk.APB1CLKDivider = RCC_APB1_DIV2;
   clk.APB2CLKDivider = RCC_APB2_DIV2;
   clk.APB4CLKDivider = RCC_APB4_DIV2;
-  if (HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_2) != HAL_OK) {
+  /* HCLK is SYSCLK/2 = 240 MHz at voltage scale 0. The value is read back: too few wait states make the core read wrong instructions. */
+  const uint32_t wait_states = FlashWait_States(240000000UL, 1u);
+  if (HAL_RCC_ClockConfig(&clk, wait_states) != HAL_OK || __HAL_FLASH_GET_LATENCY() != wait_states) {
     __disable_irq();
     for (;;) { }
   }

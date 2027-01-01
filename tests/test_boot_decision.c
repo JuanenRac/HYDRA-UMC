@@ -88,6 +88,18 @@ int main(void)
         TEST_ASSERT(BootDecision_ShouldJump(1, effective) == 1, "a power-up gives a parked board another try");
     }
 
+    /* An update that did not happen gives the board back: at once when the session died of silence, after a wait when the image was refused. */
+    {
+        uint8_t session = 0;
+        TEST_ASSERT(BootDecision_GiveBack(&session, 0, 0, 60000u) == 0, "no session, nothing to give back");
+        TEST_ASSERT(BootDecision_GiveBack(&session, 1, 0, 5000u) == 0, "a running update keeps the board");
+        TEST_ASSERT(BootDecision_GiveBack(&session, 0, 0, 10001u) == 1, "a session that died of silence gives it back");
+        TEST_ASSERT(BootDecision_GiveBack(&session, 0, 0, 10002u) == 0, "only once");
+        TEST_ASSERT(BootDecision_GiveBack(&session, 1, 0, 0u) == 0, "another update starts");
+        TEST_ASSERT(BootDecision_GiveBack(&session, 0, 1, 100u) == 0, "a refused image leaves time to read the reason");
+        TEST_ASSERT(BootDecision_GiveBack(&session, 0, 1, BOOT_GIVE_BACK_MS) == 1, "and then the board goes back");
+    }
+
     printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

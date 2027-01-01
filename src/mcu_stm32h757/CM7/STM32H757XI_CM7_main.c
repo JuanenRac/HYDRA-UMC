@@ -72,6 +72,28 @@ IWDG_HandleTypeDef hiwdg;
 static IWDG_HandleTypeDef hiwdg;
 #endif
 
+#if HYDRA_CM7_BRINGUP
+/* The millisecond counter of the start-up (boot_tick.h). The bootloader jumps here with interrupts disabled and they stay so until the scheduler starts: without a clock of its own no HAL
+ * time-out of the start-up list could expire and a stage that gets no answer would hang until the watchdog. Once the scheduler starts the counter is the one of the tick again. */
+#include "boot_tick.h"
+static BootTick g_boot_tick;
+static int g_tick_of_the_scheduler;
+
+static void BootTickEnable(void)
+{
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+  DWT->LAR = 0xC5ACCE55UL; /* the CM7 locks the counter until this key is written */
+  DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+  BootTick_Start(&g_boot_tick, DWT->CYCCNT);
+}
+
+uint32_t HAL_GetTick(void)
+{
+  if (g_tick_of_the_scheduler != 0) return uwTick;
+  return BootTick_Now(&g_boot_tick, DWT->CYCCNT, SystemCoreClock);
+}
+#endif
+
 static void GPIO_Init(void)
 {
   __HAL_RCC_GPIOG_CLK_ENABLE();
@@ -177,6 +199,9 @@ int main(void)
     for (;;) { }
   }
 
+#if HYDRA_CM7_BRINGUP
+  BootTickEnable();
+#endif
   HAL_Init();
 
 #if HYDRA_GATEWAY_CM7 || HYDRA_ESTOP_CM7
@@ -261,6 +286,7 @@ int main(void)
 #if HYDRA_CM7_BRINGUP && HYDRA_FRAM_I2C4_CM7
     ui.fram_bus = Cm7Bringup_FramBus(); /* NULL when the stage did not work: then no PIN is accepted */
 #endif
+    /* No touch controller is joined to UiRuntimeTask_TouchPoint here yet, so stop_touch_wired stays 0: the task answers URT_E_NO_TOUCH and is not started. */
     /* With the stop emitter built (HYDRA_ESTOP_CM7) a request of the STOP button goes to it; without it the sink stays NULL and the request is kept, never sent from here. The physical stop
      * input does not depend on it. */
 #if HYDRA_ESTOP_CM7
@@ -271,6 +297,10 @@ int main(void)
   }
 #endif
 
+#if HYDRA_CM7_BRINGUP
+  uwTick = HAL_GetTick(); /* the tick of the scheduler goes on from the time of the start-up */
+  g_tick_of_the_scheduler = 1;
+#endif
   vTaskStartScheduler();
 
   /* Only reached if vTaskStartScheduler() itself failed. */

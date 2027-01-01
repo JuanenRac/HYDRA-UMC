@@ -375,8 +375,11 @@ uint8_t ui_event(ui_state_t *s, uint64_t now, ui_event_kind_t kind, int32_t a, i
         if (a != 0 && !s->latched) {
             s->latched_since = s->now;
         }
+        /* "not latched" answers a STOP only when it follows a latch that was seen: the reading arrives on every pass of the task, also while the stop has not reached the brain */
+        if (a != 0 || s->latched) {
+            s->stop_pending = 0;
+        }
         s->latched = a != 0;
-        s->stop_pending = 0;
         break;
     case UI_EV_MOTION:
         s->moving = a != 0;

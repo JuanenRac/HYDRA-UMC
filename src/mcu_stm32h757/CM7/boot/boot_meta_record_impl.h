@@ -12,6 +12,8 @@
 #ifndef BOOT_META_RECORD_IMPL_H
 #define BOOT_META_RECORD_IMPL_H
 
+#include "flash_ecc.h"   // a slot cut by a power loss may not be readable at all
+
 static uint32_t meta_record_crc(const MetaRecord_t *record) {
     return CRC32_Finalize(CRC32_Update(0xFFFFFFFFUL, (const uint8_t*)record, META_RECORD_SIZE - 4u));
 }
@@ -26,6 +28,17 @@ static uint8_t meta_slot_blank(const MetaRecord_t *record) {
 
 static uint8_t meta_slot_valid(const MetaRecord_t *record) {
     return record->meta.magic == METADATA_MAGIC_VALID && record->generation != 0xFFFFFFFFUL && meta_record_crc(record) == record->crc;
+}
+
+// The record of a slot, copied out of the flash: 1 when it can be read and is valid.
+static uint8_t meta_load_valid(const MetaRecord_t *slot, MetaRecord_t *out) {
+    return FlashEcc_Copy(out, slot, META_RECORD_SIZE) && meta_slot_valid(out);
+}
+
+// 1 when the slot can be read and is blank. A slot that cannot be read is neither blank (nothing is written over it) nor valid.
+static uint8_t meta_load_blank(const MetaRecord_t *slot) {
+    MetaRecord_t record;
+    return FlashEcc_Copy(&record, slot, META_RECORD_SIZE) && meta_slot_blank(&record);
 }
 
 #endif /* BOOT_META_RECORD_IMPL_H */

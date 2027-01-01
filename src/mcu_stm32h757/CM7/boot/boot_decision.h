@@ -106,4 +106,24 @@ static inline uint32_t BootDecision_NextAttempts(uint32_t effective, uint8_t res
     return (effective < 0xFFFFFFFFu) ? effective + 1u : effective;
 }
 
+// ---- giving the board back to its application after an update that did not happen ---------------------------------------------------------------
+// An accepted start takes the board out of its start-up. When the session then dies (no data for 10 s) or its image is refused, an application that is
+// still good is started again instead of leaving the board in the bootloader until someone switches it off. A refused image waits first, so that the
+// master can read the reason and try again.
+#define BOOT_GIVE_BACK_MS 10000u
+
+// 1 once per ended session, when it is time to look at the application. `session` is kept by the caller and starts at 0; `idle_ms` is the time since the
+// session last received data.
+static inline uint8_t BootDecision_GiveBack(uint8_t *session, uint8_t in_progress, uint8_t failed, uint32_t idle_ms) {
+    if (in_progress && !failed) {
+        *session = 1;
+        return 0;
+    }
+    if (!*session || (failed && idle_ms < BOOT_GIVE_BACK_MS)) {
+        return 0;
+    }
+    *session = 0;
+    return 1;
+}
+
 #endif // BOOT_DECISION_H

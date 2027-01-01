@@ -26,6 +26,50 @@ static SPI_HandleTypeDef hspi1_app;
 static SpiApp_t g_spi_app;
 static uint8_t g_rx_wire[SPI_APP_FRAME_SIZE];
 
+/* The transfer runs from the interrupt of SPI1 and the task sleeps until it ends: a task of this priority that waited for a silent master by polling kept the task of the stack bus,
+ * which sends ALIVE and TRIP, out of the processor for the whole time-out. */
+#define SPI_APP_IRQ_PRIORITY configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY
+static TaskHandle_t g_spi_task;
+static volatile uint8_t g_spi_transfer_ok;
+
+void SPI1_IRQHandler(void)
+{
+    HAL_SPI_IRQHandler(&hspi1_app);
+}
+
+static void SpiApp_TransferEnded(uint8_t ok)
+{
+    BaseType_t woken = pdFALSE;
+    g_spi_transfer_ok = ok;
+    if (g_spi_task != NULL) vTaskNotifyGiveFromISR(g_spi_task, &woken);
+    portYIELD_FROM_ISR(woken);
+}
+
+void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi)
+{
+    if (hspi == &hspi1_app) SpiApp_TransferEnded(1u);
+}
+
+void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi)
+{
+    if (hspi == &hspi1_app) SpiApp_TransferEnded(0u);
+}
+
+/* One frame with the CM5: DATA_READY goes up once the transfer is armed. 1 when a whole frame came in; a silent master ends the wait after the time-out. */
+static uint8_t SpiApp_Transfer(void)
+{
+    g_spi_task = xTaskGetCurrentTaskHandle();
+    g_spi_transfer_ok = 0u;
+    (void)ulTaskNotifyTake(pdTRUE, 0);
+    const uint8_t armed = (uint8_t)(HAL_SPI_TransmitReceive_IT(&hspi1_app, g_spi_app.tx_wire, g_rx_wire, SPI_APP_FRAME_SIZE) == HAL_OK);
+    if (armed) {
+        HAL_GPIO_WritePin(SPI_APP_DATA_READY_PORT, SPI_APP_DATA_READY_PIN, GPIO_PIN_SET);
+        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(SPI_APP_TRANSFER_TIMEOUT_MS)) == 0u) (void)HAL_SPI_Abort(&hspi1_app);
+    }
+    HAL_GPIO_WritePin(SPI_APP_DATA_READY_PORT, SPI_APP_DATA_READY_PIN, GPIO_PIN_RESET);
+    return g_spi_transfer_ok;
+}
+
 SpiApp_t *SpiApp_Instance(void)
 {
     return &g_spi_app;
@@ -63,7 +107,10 @@ static uint8_t SpiApp_HalInit(void)
     hspi1_app.Init.FirstBit = SPI_FIRSTBIT_MSB;
     hspi1_app.Init.TIMode = SPI_TIMODE_DISABLE;
     hspi1_app.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
-    return (uint8_t)(HAL_SPI_Init(&hspi1_app) == HAL_OK);
+    if (HAL_SPI_Init(&hspi1_app) != HAL_OK) return 0u;
+    HAL_NVIC_SetPriority(SPI1_IRQn, SPI_APP_IRQ_PRIORITY, 0);
+    HAL_NVIC_EnableIRQ(SPI1_IRQn);
+    return 1u;
 }
 
 /* The F-RAM of the main board (docs/FRAM_ERASE.md): the FM24CL64B U7 on I2C4, SCL on PD12 and SDA on PD13 (alternate function 4), address 0x50, 4.7 kOhm pull-ups
@@ -152,16 +199,12 @@ static void SpiApp_Task(void *parameters)
 {
     (void)parameters;
     for (;;) {
-        HAL_GPIO_WritePin(SPI_APP_DATA_READY_PORT, SPI_APP_DATA_READY_PIN, GPIO_PIN_SET);
-        if (HAL_SPI_TransmitReceive(&hspi1_app, g_spi_app.tx_wire, g_rx_wire, SPI_APP_FRAME_SIZE, SPI_APP_TRANSFER_TIMEOUT_MS) == HAL_OK) {
-            (void)SpiApp_OnReceive(&g_spi_app, g_rx_wire);
-        }
-        HAL_GPIO_WritePin(SPI_APP_DATA_READY_PORT, SPI_APP_DATA_READY_PIN, GPIO_PIN_RESET);
+        if (SpiApp_Transfer()) (void)SpiApp_OnReceive(&g_spi_app, g_rx_wire);
         SpiApp_Service(&g_spi_app);
 #if HYDRA_SPI_TASK_WATCHDOG
         g_spi_passes++;
 #endif
-        vTaskDelay(1); /* lets the lower priorities run when the CM5 is silent (the transfer above then ends by its timeout) */
+        vTaskDelay(1); /* lets the lower priorities run after a transfer that could not be armed */
     }
 }
 

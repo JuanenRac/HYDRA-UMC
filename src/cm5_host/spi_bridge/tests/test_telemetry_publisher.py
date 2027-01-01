@@ -26,6 +26,8 @@ from test_relay_tunnel import FakeRelayingTier1Transport
 class CountersTransport:
     """Answers the error counter query like a board; `slots` maps a slot to (tec, rec), a slot that is not there does not answer."""
 
+    synchronous_answers = True  # a query is answered in its own exchange here; test_delayed_answers.py plays the real link, one exchange late
+
     def __init__(self, slots):
         self.slots = slots
         self.sent = []
