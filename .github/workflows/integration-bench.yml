@@ -29,4 +29,4 @@ concurrency:
 jobs:
   integration:
     name: Container bench of the swarm cell
-    uses: JuanenRac/HYDRA-UMC-DEV-SERVER/.github/workflows/compose-bench.yml@5a81f23d2a7f51433a6c89a281be612842386cab
+    uses: JuanenRac/HYDRA-UMC-DEV-SERVER/.github/workflows/compose-bench.yml@fe90c80a720dd793f27d39df8f28d5e95d8ef443
