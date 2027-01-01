@@ -346,6 +346,47 @@ class TwoTransactionTests(unittest.TestCase):
         self.assertEqual(result.frames, 1 + -(-len(blob()) // sbm.MAX_PAGE) + 1 + 1)
 
 
+class UpdateHostTests(unittest.TestCase):
+    """The host with the images of both cores: the HELLO says which core asks."""
+
+    CM4_ID, CM4_LINK = 0x48374334, 0x08140000
+
+    def cm4_blob(self, version=(0, 1, 8)):
+        image = struct.pack("<II", SP, self.CM4_LINK + 0x101) + IMAGE[8:]
+        return blob(version, image=image, hw_id=self.CM4_ID, link_address=self.CM4_LINK, vector_reset=self.CM4_LINK + 0x101, image_crc32=zlib.crc32(image) & 0xFFFFFFFF)
+
+    def cm4_config(self, **over):
+        return config(hw_id=self.CM4_ID, link_address=self.CM4_LINK, target="H757-CM4", **over)
+
+    def test_each_core_gets_the_image_of_its_own_hardware_identifier(self):
+        host = sbm.SpiUpdateHost([blob((0, 1, 8)), self.cm4_blob((0, 1, 9))])
+        boot, result = run(host, self.cm4_config())
+        self.assertEqual(result.status, sbm.ACCEPTED, result.reason)
+        self.assertEqual(bytes(boot.slot.data), self.cm4_blob((0, 1, 9)))
+        boot, result = run(host)
+        self.assertEqual(result.status, sbm.ACCEPTED, result.reason)
+        self.assertEqual(bytes(boot.slot.data), blob((0, 1, 8)))
+
+    def test_nothing_is_offered_for_another_link_address_a_missing_core_or_the_installed_version(self):
+        host = sbm.SpiUpdateHost([self.cm4_blob((0, 1, 8))])
+        self.assertEqual(run(host)[1].status, sbm.REFUSED)
+        self.assertEqual(run(host, self.cm4_config(installed_version=(0, 1, 8)))[1].status, sbm.REFUSED)
+        other = config(hw_id=self.CM4_ID, link_address=0x08100000, target="H757-CM4")
+        self.assertEqual(run(host, other)[1].status, sbm.REFUSED)
+
+    def test_a_repair_offers_the_installed_version_again(self):
+        host = sbm.SpiUpdateHost([self.cm4_blob((0, 1, 8))], repair=True)
+        _, result = run(host, self.cm4_config(installed_version=(0, 1, 8)))
+        self.assertNotEqual(result.reason, "the host has nothing to offer")
+        self.assertGreater(result.pages, 0)
+
+    def test_an_image_for_something_else_or_twice_for_one_core_is_not_loaded(self):
+        with self.assertRaises(ih.ImageError):
+            sbm.SpiUpdateHost([blob(hw_id=0x47343031)])
+        with self.assertRaises(ih.ImageError):
+            sbm.SpiUpdateHost([self.cm4_blob(), self.cm4_blob((0, 2, 0))])
+
+
 class FuzzTests(unittest.TestCase):
     def test_whatever_the_link_does_an_unverified_image_is_never_staged_as_valid(self):
         rng = random.Random(7757)

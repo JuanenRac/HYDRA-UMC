@@ -313,3 +313,38 @@ class SpiMasterBootloader:
     def _unpack_min(body: bytes) -> tuple[int, int, int] | None:
         major, minor, patch = struct.unpack_from("<HHH", body, 10)
         return None if (major, minor, patch) == (0, 0, 0) else (major, minor, patch)
+
+
+CORE_TARGETS = {0x48374337: "H757-CM7", 0x48374334: "H757-CM4"}  # the hardware identifier of each core of the kinematic brain
+
+
+class SpiUpdateHost(SpiHost):
+    """The Jetson side with the images of both cores. Each HELLO is answered with the image whose signed header names that hardware identifier and link address, and only
+    when its version differs from the installed one (`repair` offers the installed version again); otherwise the host has nothing. The signature is the board's to check."""
+
+    def __init__(self, images: list[bytes], *, repair: bool = False):
+        super().__init__(b"", version=(0, 0, 0))
+        self.repair = repair
+        self.images: dict[int, tuple[ih.ImageHeader, bytes]] = {}
+        for blob in images:
+            header = ih.parse_header(blob)
+            if header.hw_id not in CORE_TARGETS:
+                raise ih.ImageError(f"the image is for the hardware 0x{header.hw_id:08X}, not for a core of this board")
+            if header.hw_id in self.images:
+                raise ih.ImageError(f"two images for {CORE_TARGETS[header.hw_id]}")
+            self.images[header.hw_id] = (header, bytes(blob))
+
+    def transaction(self, frame: bytes) -> bytes:
+        kind, sequence, payload = decode(frame, MASTER_TYPES)
+        if kind != T_HELLO:
+            return super().transaction(frame)
+        hw_id, link_address, major, minor, patch = struct.unpack_from("<IIHHH", payload, 0)
+        chosen = self.images.get(hw_id)
+        if chosen is None or chosen[0].link_address != link_address or (chosen[0].version == (major, minor, patch) and not self.repair):
+            self.blob = b""
+            self.requests.append((kind, payload))
+            self.answers += 1
+            return encode(T_REFUSE, sequence, b"nothing")
+        header, self.blob = chosen
+        self.version, self.target = header.version, CORE_TARGETS[hw_id]
+        return super().transaction(frame)

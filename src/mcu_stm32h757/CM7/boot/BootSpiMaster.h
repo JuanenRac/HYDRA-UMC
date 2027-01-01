@@ -39,6 +39,9 @@ int BootSpiMaster_Ready(void *ctx);
 // is installed and the chip reset by the same code as over CAN (HandleEndUpdate), so there is nothing to return to. The value is the SbmResult.
 uint8_t BootSpiMaster_Attempt(void);
 
+// The same for the image of the CM4 (H757 only, where this core owns the host link): it is passed on to the CM4 bootloader through the mailbox (Common/cm4_relay.h).
+uint8_t BootSpiMaster_AttemptCm4(void);
+
 #endif // HYDRA_BOOT_SPI_MASTER
 
 #endif // BOOT_SPI_MASTER_H

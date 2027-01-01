@@ -30,6 +30,9 @@
 #include "boot_decision.h"
 #include "BootSpiMaster.h"
 
+// The core that owns the host link posts commands to the mailbox (cm4_relay.h) and takes none from it; on the H745 it is the other way round.
+#define CM7_OWNS_HOST_LINK (HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM7)
+
 IWDG_HandleTypeDef hiwdg;
 
 void SystemClock_Config(void) {
@@ -39,6 +42,7 @@ void SystemClock_Config(void) {
 
 static uint32_t last_heartbeat_tick = 0 - 1000;
 
+#if !CM7_OWNS_HOST_LINK
 static void DispatchCommand(uint8_t ofs, uint8_t *data, uint8_t dlc) {
     if (ofs == OFS_QUERY_VERSION) {
         HandleVersionQuery((uint8_t)(dlc >= 1 && data[0] == 1));
@@ -64,6 +68,7 @@ static void DispatchCommand(uint8_t ofs, uint8_t *data, uint8_t dlc) {
         HandleConfirmHealthy();
     }
 }
+#endif
 
 int main(void) {
     // IWDG armed as the very first action in main(), before HAL_Init() -
@@ -96,6 +101,13 @@ int main(void) {
     SystemClock_Config();
     __HAL_RCC_HSEM_CLK_ENABLE();
 
+#if HYDRA_BOOT_SPI_MASTER && CM7_OWNS_HOST_LINK
+    // The CM4 first: its bootloader waits only a short time for a command (docs/H757_CM4_UPDATE_PATH.md), and the check of this core's application takes a while.
+    if (BootSpiMaster_Open() && BootSpiMaster_HostHasSomething()) {
+        (void)BootSpiMaster_AttemptCm4();
+    }
+#endif
+
     uint8_t app_valid = ApplicationIsValid();
 
 #if HYDRA_BOOT_SPI_MASTER
@@ -119,6 +131,7 @@ int main(void) {
 
     while ((HAL_GetTick() - listen_start) < 600) {
         HAL_IWDG_Refresh(&hiwdg);
+#if !CM7_OWNS_HOST_LINK
         IpcMessage cmd;
         const IpcStatus cmd_status = Ipc_TakeCommand(&IPC_HAL_OPS, 0, IPC_MAILBOX, &cmd);   // also finishes the handshake of the last frame; this core releases only what it took
         if (cmd_status == IPC_DAMAGED) continue;   // a damaged command is dropped (and acknowledged); the CM4 side times out and reports the error to the CM5
@@ -139,6 +152,7 @@ int main(void) {
                 DispatchCommand(ofs, data, dlc);
             }
         }
+#endif
         if (HAL_GetTick() - last_heartbeat_tick >= 1000) {
             last_heartbeat_tick = HAL_GetTick();
             CAN_SendHeartbeat(STATUS_LISTENING, 0xFF);
@@ -173,6 +187,7 @@ int main(void) {
     uint8_t update_session = 0;   // an accepted update that has not been settled yet (boot_decision.h)
     while (1) {
         HAL_IWDG_Refresh(&hiwdg);
+#if !CM7_OWNS_HOST_LINK
         IpcMessage cmd;
         const IpcStatus cmd_status = Ipc_TakeCommand(&IPC_HAL_OPS, 0, IPC_MAILBOX, &cmd);
         if (cmd_status == IPC_DAMAGED) continue;   // a damaged command is dropped (and acknowledged); the CM4 side times out and reports the error to the CM5
@@ -188,6 +203,7 @@ int main(void) {
                 DispatchCommand(ofs, data, dlc);
             }
         }
+#endif
 
         if (HAL_GetTick() - last_heartbeat_tick >= 1000) {
             last_heartbeat_tick = HAL_GetTick();

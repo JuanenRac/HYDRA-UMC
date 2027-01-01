@@ -8,7 +8,7 @@ Checked with host tests and simulators only: nothing here has run on a board, an
 
 ### Fixed
 
-- H757 profile: the CM4 bootloader and application no longer configure SPI1 (PA4 to PA7) or FDCAN1 (PD0, PD1), which belong to the CM7 on this board. The bootloader takes its commands from the mailbox between the cores. The CM7 side that feeds it is not written yet: see docs/H757_CM4_UPDATE_PATH.md.
+- H757 profile: the CM4 bootloader and application no longer configure SPI1 (PA4 to PA7) or FDCAN1 (PD0, PD1), which belong to the CM7 on this board. The bootloader takes its commands from the mailbox between the cores, starts its application without resetting the clocks and peripherals the CM7 uses, and returns to it after a refused update without resetting the chip. With `HYDRA_BOOT_SPI_MASTER` on (it ships off), the CM7 bootloader obtains the CM4 image from the host and passes it on to the CM4 bootloader; with it off, both cores of an H757 board are updated over SWD only. See docs/H757_CM4_UPDATE_PATH.md.
 - The stack bus of the H757 reserves the filter of the safety zones, and the CM4 application and bootloader select the FDCAN1 kernel clock before they start it.
 - The SPI bridge waits for the answer of a query and for a bootloader that is still erasing, and honours the data-ready line.
 - A CAN fault no longer stops the update of the brain over SPI; the relay waits for the answer of the slot; the CM4 bootloader keeps one answer slot for the host link.

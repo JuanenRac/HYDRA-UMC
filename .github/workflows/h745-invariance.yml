@@ -190,6 +190,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  h757:
+    name: Compile the images of the H757 profile
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: as it ships
+            flags: ""
+          - variant: SPI master mode on
+            flags: "-DHYDRA_BOOT_SPI_MASTER=1"
+    steps:
+      - name: Check out the exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.head_sha }}
+          persist-credentials: false
+
+      - name: Install the ARM GNU toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+
+      - name: Compile the firmware of the default platform without a version bump (${{ matrix.variant }})
+        env:
+          HYDRA_UMC_CI: "1"
+          HYDRA_UMC_RELEASE: "0"
+          HYDRA_EXTRA_CFLAGS: ${{ matrix.flags }}
+        run: python3 tools/build_firmware.py
+
   compare:
     name: Compare the images
     needs: [plan, build]

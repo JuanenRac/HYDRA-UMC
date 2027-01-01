@@ -298,6 +298,10 @@ def table() -> list[HostTest]:
             tests.append(HostTest(f"bootloader_h745_{core}_update@h757", "tests/test_bootloader_h745_update_host.c",
                                   ("tests/stubs/h7protocol", f"{H7}/{core}/boot", f"{H7}/Common", f"{H7}/{core}", H7, "tests"), GNU,
                                   (f"{H7}/{core}/boot/bootloader_crypto.c",), defines=(f"HYDRA_TEST_{core}", "HYDRA_PLATFORM_H757")))
+        if core == "CM4":  # the CM7 bootloader feeds the CM4 bootloader through the mailbox, each in its own thread
+            tests.append(HostTest("cm4_relay@h757", "tests/test_cm4_relay_host.c",
+                                  ("tests/stubs/h7protocol", f"{H7}/{core}/boot", f"{H7}/Common", f"{H7}/{core}", H7, "tests"), GNU + ("-pthread",),
+                                  (f"{H7}/{core}/boot/bootloader_crypto.c",), defines=("HYDRA_PLATFORM_H757",)))
         for gate in (0, 1):
             tests.append(HostTest(f"readout_gate@{core}@gate{gate}", "tests/test_readout_gate_h7.c", (f"{H7}/{core}/boot",), defines=(f"HYDRA_READBACK_GATE={gate}",)))
     return tests

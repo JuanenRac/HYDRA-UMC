@@ -203,10 +203,11 @@ void JumpToApplication(void) {
     HAL_NVIC_DisableIRQ(FDCAN1_IT0_IRQn);
 #if HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM4
     HAL_FDCAN_DeInit(&hfdcan1);
-#endif
     HAL_SPI_DeInit(&hspi1);
+    // Without a bus of its own this core set up no clock and no peripheral: these two would reset those the CM7 is using.
     HAL_RCC_DeInit();
     HAL_DeInit();
+#endif
     SysTick->CTRL = 0;
     SysTick->LOAD = 0;
     SysTick->VAL = 0;

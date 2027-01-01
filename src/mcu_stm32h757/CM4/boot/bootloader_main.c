@@ -37,6 +37,7 @@
 #include "spi_system.h"   // telemetry and probe commands of the SPI link (off by default)
 
 #define CM4_OWNS_HOST_BUSES (HYDRA_OWNER_HOST_SPI == HYDRA_OWNER_CM4)
+#define CM4_LISTEN_HOLD_MAX_MS 60000u // without a bus: the longest the commands of the gateway can keep the application waiting
 
 #if CM4_OWNS_HOST_BUSES
 SPI_HandleTypeDef   hspi1;
@@ -384,7 +385,9 @@ int main(void) {
     uint8_t enter_update_mode = 0;
 
 #if !CM4_OWNS_HOST_BUSES
-    // Listening window: wait for the gateway to relay a command.
+    // Listening window: wait for the gateway to relay a command. Each command opens the window again, so the CM7 can ask for the version and then
+    // talk to the host before it starts the update (cm4_relay.h); a ceiling keeps a gateway that never stops from holding the application back.
+    const uint32_t first_listen = listen_start;
     while ((HAL_GetTick() - listen_start) < 600) {
         HAL_IWDG_Refresh(&hiwdg);
         IpcMessage cmd;
@@ -397,6 +400,7 @@ int main(void) {
                 enter_update_mode = 1;
                 break;
             }
+            if (HAL_GetTick() - first_listen < CM4_LISTEN_HOLD_MAX_MS) listen_start = HAL_GetTick();
         }
         if (HAL_GetTick() - last_heartbeat_tick >= 1000) {
             last_heartbeat_tick = HAL_GetTick();
@@ -549,7 +553,11 @@ int main(void) {
 
         // An update that did not happen gives the board back to its application, when that is still good.
         if (BootDecision_GiveBack(&update_session, update_in_progress, update_failed, HAL_GetTick() - update_last_activity_tick) && ApplicationIsValid()) {
+#if CM4_OWNS_HOST_BUSES
             NVIC_SystemReset();
+#else
+            JumpToApplication(); // a system reset would restart the CM7 too, which would then offer the same image again
+#endif
         }
     }
 }

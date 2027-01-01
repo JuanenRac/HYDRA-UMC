@@ -950,6 +950,18 @@ def bootloader_cases(root: str) -> list[Case]:
             **GNU,
         )
     )
+    cases.append(  # the CM7 feeds the CM4 bootloader through the mailbox (the H757)
+        _t(
+            "CM4 relay host logic tests passed (the CM7 gateway and the CM4 bootloader together)",
+            "host_tests_cm4_relay",
+            "test_cm4_relay_host",
+            ("tests/stubs/h7protocol", CM4_BOOT, H757_COMMON, CM4, "src/mcu_stm32h757", "tests"),
+            ["-DHYDRA_PLATFORM_H757", "-pthread"],
+            sources=("src/mcu_stm32h757/CM4/boot/bootloader_crypto.c",),
+            rerun_on_failure=True,
+            **GNU,
+        )
+    )
     for d in BOOT_DIRS:
         for test in ("test_image_header", "test_update_verify", "test_format2_decision"):
             cases.append(
