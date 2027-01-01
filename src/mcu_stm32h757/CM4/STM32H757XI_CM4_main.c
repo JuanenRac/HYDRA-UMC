@@ -58,7 +58,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "stm32h7xx_hal.h"
-#include "flash_wait.h"
+#include "../Common/flash_wait.h"
 #include "KinematicBrainCan.h"
 #include "SpiApp.h"          /* the SPI service for the CM5 (off by default: HYDRA_SPI_APP) */
 #include "IpcServer.h"       /* the server of the mailbox for the gateway of the CM7 (off by default: HYDRA_CM4_MAILBOX_SERVER) */
