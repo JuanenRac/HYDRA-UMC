@@ -145,16 +145,20 @@ def make_handler(
             if not lock.acquire(blocking=False):
                 self._send_json(409, {"error": "the SPI link is busy with another operation"})
                 return
+            failure = None
             try:
                 if parsed.path == "/counters":
                     counters = query_error_counters(effective_transport, tier, slot)
                 else:
                     info = query_version(effective_transport, tier, slot)
             except (OSError, ValueError) as error:
-                self._send_json(502, {"error": f"SPI transfer failed: {error}"})
-                return
+                failure = error
             finally:
                 lock.release()
+            if failure is not None:
+                # Answered with the link already free: a client that retries at once must not be told it is busy.
+                self._send_json(502, {"error": f"SPI transfer failed: {failure}"})
+                return
             if parsed.path == "/counters":
                 self._send_json(200, {"online": counters.online, "tec": counters.tec, "rec": counters.rec})
                 return
