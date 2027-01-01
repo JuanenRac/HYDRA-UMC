@@ -236,6 +236,8 @@ static uint8_t Spi_AcceptFrame(const uint8_t wire[SPI_FRAME_SIZE], SpiOtaFrame_t
     return 1;
 }
 
+static BootTxSlot_t tx_slot; // 1 while tx_wire holds a reply the CM5 has not clocked out yet
+
 // Dispatches one received SPI1 frame to the STACK A relay, the CM7 relay,
 // or this core's own protocol handlers, writing any immediate reply into
 // tx_wire (STACKA/CM7 replies come back synchronously from the relay
@@ -311,7 +313,6 @@ static uint8_t DispatchFrame(SpiOtaFrame_t *in, uint8_t tx_wire[SPI_FRAME_SIZE])
 }
 
 static uint32_t last_heartbeat_tick = 0 - 1000;
-static BootTxSlot_t tx_slot; // 1 while tx_wire holds a reply the CM5 has not clocked out yet
 
 int main(void) {
     // IWDG armed as the very first action in main(), before HAL_Init() -
